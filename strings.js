@@ -58,6 +58,9 @@ const T = {
   ask: ["What's happening with this note?", "Où en est cette note ?", "这项任务进展如何?", "¿Cómo va esta nota?"],
   doing: ["In progress", "En cours", "进行中", "En curso"], declined: ["Not doing it", "Je ne le fais pas", "不做", "No lo haré"],
   marked: ["Marked in progress", "Marquée en cours", "已标为进行中", "Marcada en curso"], passed: ["Marked as not doing it", "Marquée comme non faite", "已标为不做", "Marcada como no se hará"], cleared: ["Moved back to your desk", "Remise sur votre bureau", "已放回你的桌子", "De vuelta en tu escritorio"],
+  memo: ["My memo", "Mon mémo", "我的备注", "Mi apunte"], memoL: ["My private memo", "Mon mémo privé", "我的私人备注", "Mi apunte privado"],
+  memoPh: ["Jot something down for yourself…", "Écrivez quelque chose pour vous…", "给自己记一点东西…", "Apunta algo para ti…"],
+  memoH: ["Other people in Cubicle can't see this.", "Les autres utilisateurs de Cubicle ne voient pas ceci.", "Cubicle 里的其他人看不到这段内容。", "Las demás personas en Cubicle no pueden ver esto."], saved: ["Saved", "Enregistré", "已保存", "Guardado"],
   err: ["That didn't work. Check your internet and try again.", "Cela n'a pas fonctionné. Vérifiez votre connexion et réessayez.", "操作失败。请检查网络后重试。", "No funcionó. Revisa tu conexión e inténtalo de nuevo."],
 };
 // Full-width punctuation reads better in Chinese

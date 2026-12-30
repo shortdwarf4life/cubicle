@@ -192,3 +192,26 @@ exception when duplicate_object then null; end $$;
 do $$ begin
   alter publication supabase_realtime add table public.group_members;
 exception when duplicate_object then null; end $$;
+
+-- ---------- Private memos: your own words on a note sent to you. Nobody else can read them ----------
+create table if not exists public.note_memos (
+  note_id uuid not null references public.notes on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles on delete cascade,
+  body text not null check (char_length(body) between 1 and 1000),
+  primary key (note_id, user_id)
+);
+alter table public.note_memos enable row level security;
+drop policy if exists "only you see your memos" on public.note_memos;
+create policy "only you see your memos" on public.note_memos for select using (user_id = auth.uid());
+drop policy if exists "write memos on notes sent to you" on public.note_memos;
+create policy "write memos on notes sent to you" on public.note_memos for insert with check (
+  user_id = auth.uid() and exists (select 1 from public.notes n where n.id = note_id and n.to_user = auth.uid())
+);
+drop policy if exists "edit your memos" on public.note_memos;
+create policy "edit your memos" on public.note_memos for update using (user_id = auth.uid()) with check (
+  user_id = auth.uid() and exists (select 1 from public.notes n where n.id = note_id and n.to_user = auth.uid())
+);
+drop policy if exists "delete your memos" on public.note_memos;
+create policy "delete your memos" on public.note_memos for delete using (user_id = auth.uid());
+revoke all on public.note_memos from anon, authenticated;
+grant select, insert, update, delete on public.note_memos to authenticated;

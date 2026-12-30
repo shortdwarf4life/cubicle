@@ -1,13 +1,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { LANGS, pickLang, text } from "./strings.js?v=3";
+import { LANGS, pickLang, text } from "./strings.js?v=4";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (id) => document.getElementById(id);
 const view = $("view");
 const HOME = location.origin + location.pathname;
 const COLORS = { yellow: "var(--n-yellow)", pink: "var(--n-pink)", green: "var(--n-green)", blue: "var(--n-blue)", orange: "var(--n-orange)" };
-const S = { me: null, profiles: {}, groups: [], members: [], notes: [] };
+const S = { me: null, profiles: {}, groups: [], members: [], notes: [], memos: {} };
 const ui = { view: "desk", groupId: null, memberId: null, kind: "note", color: "yellow" };
 
 /* ---------- helpers ---------- */
@@ -81,16 +81,19 @@ async function shareInvite(g) {
 
 /* ---------- data ---------- */
 async function loadAll() {
-  const [p, g, m, n] = await Promise.all([
+  const [p, g, m, n, memo] = await Promise.all([
     sb.from("profiles").select("id,name"),
     sb.from("groups").select("id,name,invite_code,created_by"),
     sb.from("group_members").select("group_id,user_id,role"),
     sb.from("notes").select("*").order("created_at", { ascending: false }).limit(800),
+    sb.from("note_memos").select("note_id,body"),
   ]);
-  const error = p.error || g.error || m.error || n.error;
+  const error = p.error || g.error || m.error || n.error || memo.error;
   if (error) return fail(error);
   S.profiles = Object.fromEntries(p.data.map((x) => [x.id, x]));
   S.groups = g.data; S.members = m.data; S.notes = n.data;
+  S.memos = Object.fromEntries(memo.data.map((x) => [x.note_id, x.body]));
+  if (memoDraft) S.memos[memoDraft.id] = memoDraft.body;
   render();
 }
 let reloadT;
@@ -142,10 +145,11 @@ function welcome() {
     <button type="button" class="link" data-act="hide-welcome">${t("hide")}</button></section>`;
 }
 const quote = (n) => (n.reply_to_text ? `<span class="quote">${esc(t("re", { x: nameOf(n.reply_to_from) }))}: &ldquo;${esc(n.reply_to_text)}&rdquo;</span>` : "");
+const memoLine = (n) => (S.memos[n.id] ? `<span class="memo">${t("memo")}: ${esc(S.memos[n.id])}</span>` : "");
 const byline = (n) => (n.from_user === n.to_user ? t("mine") : esc(t("from", { x: nameOf(n.from_user) })));
-const noteCard = (n) => `<button type="button" class="note" data-open="${n.id}" style="background:${COLORS[n.color] || COLORS.yellow};transform:rotate(${tilt(n.id)}deg)"><span>${statusTag(n)}${quote(n)}${esc(n.body)}</span>
+const noteCard = (n) => `<button type="button" class="note" data-open="${n.id}" style="background:${COLORS[n.color] || COLORS.yellow};transform:rotate(${tilt(n.id)}deg)"><span>${statusTag(n)}${quote(n)}${esc(n.body)}${memoLine(n)}</span>
   <span class="from">${n.due ? `<span class="due-tag">${dueText(n.due)}</span> &middot; ` : ""}${byline(n)}</span></button>`;
-const docCard = (n) => `<button type="button" class="doc" data-open="${n.id}"><span class="title">${esc(n.title)}</span><span class="due">${dueText(n.due)}</span><span class="meta">${statusTag(n)} ${byline(n)} &middot; ${ago(n.created_at)}</span></button>`;
+const docCard = (n) => `<button type="button" class="doc" data-open="${n.id}"><span class="title">${esc(n.title)}</span><span class="due">${dueText(n.due)}</span><span class="meta">${statusTag(n)} ${byline(n)} &middot; ${ago(n.created_at)}</span>${memoLine(n)}</button>`;
 const byDue = (a, b) => (a.due || "9999").localeCompare(b.due || "9999") || new Date(b.created_at) - new Date(a.created_at);
 
 function renderDesk(uid, gid) {
@@ -182,6 +186,25 @@ function renderGroup(g) {
     <div class="foot"><span>${t("seen")}</span><button type="button" data-act="leave">${t("leave")}</button></div>`);
 }
 
+/* ---------- private memo on a note (saved in its own table that only you can read) ---------- */
+let memoDraft = null, memoT;
+function typeMemo(id, value) {
+  memoDraft = { id, body: value.trim() }; $("memo-state").textContent = "";
+  clearTimeout(memoT); memoT = setTimeout(saveMemo, 800);
+}
+async function saveMemo() {
+  clearTimeout(memoT);
+  const d = memoDraft; if (!d) return;
+  const { error } = d.body
+    ? await sb.from("note_memos").upsert({ note_id: d.id, user_id: S.me.id, body: d.body })
+    : await sb.from("note_memos").delete().eq("note_id", d.id).eq("user_id", S.me.id);
+  if (error) return fail(error);
+  if (memoDraft === d) memoDraft = null;
+  S.memos[d.id] = d.body; render();
+  if ($("memo-state") && $("detail-body").dataset.id === d.id && !memoDraft) $("memo-state").textContent = t("saved");
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveMemo(); });
+
 /* ---------- one note ---------- */
 function openDetail(id) {
   $("toast").classList.remove("show");
@@ -191,15 +214,18 @@ function openDetail(id) {
     : `<div class="big-doc" id="paper"><h2>${esc(n.title)}</h2><div class="memo-body">${quote(n)}${esc(n.body)}</div><span class="stamp" id="stamp">${t("doneB")}</span></div>`}
     <p class="detail-meta">${byline(n)} &middot; ${ago(n.created_at)}${n.due ? " &middot; " + dueText(n.due) : ""}</p>
     ${toMe ? `<div class="answers" role="group" aria-label="${t("ask")}">${Object.keys(STATUS).map((k) => `<button type="button" class="btn a-${k}" data-s="${k}" aria-pressed="${n.status === k}">${t(STATUS[k])}</button>`).join("")}</div>` : n.status !== "open" ? `<p>${statusTag(n)}</p>` : ""}
+    ${toMe ? `<div class="field memo-box"><label for="memo">${t("memoL")} <span id="memo-state" role="status"></span></label><textarea id="memo" maxlength="1000" placeholder="${t("memoPh")}">${esc(S.memos[n.id])}</textarea><small>${t("memoH")}</small></div>` : ""}
     <div class="row">${toMe || fromMe ? `<button type="button" class="btn" data-d="del">${t("del")}</button>` : ""}<button type="button" class="btn" data-d="close">${t("close")}</button></div>`;
   $("detail-body").dataset.id = id; $("detail").classList.add("open"); $("detail-body").querySelector("button").focus();
+  if ($("memo")) $("memo").oninput = (e) => typeMemo(id, e.target.value);
 }
-const closeAll = () => { $("detail").classList.remove("open"); $("compose").classList.remove("open"); };
+const closeAll = () => { saveMemo(); $("detail").classList.remove("open"); $("compose").classList.remove("open"); };
 $("detail-body").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-d],[data-s]"); if (!b) return;
   const id = $("detail-body").dataset.id, n = S.notes.find((x) => x.id === id), act = b.dataset.d, pick = b.dataset.s;
   if (act === "close" || !n) return closeAll();
   if (act === "del" && !armed(b)) return;
+  if (act === "del") { clearTimeout(memoT); memoDraft = null; } else await saveMemo();
   b.disabled = true;
   // Tapping the answer that is already chosen clears it
   const status = pick === n.status ? "open" : pick;
@@ -292,7 +318,7 @@ view.addEventListener("click", async (e) => {
 $("tab-desk").onclick = () => go("desk");
 $("tab-groups").onclick = openGroups;
 $("open-compose").onclick = () => openCompose(ui.view === "member" ? { to: ui.memberId, group: ui.groupId } : {});
-$("signout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+$("signout").onclick = async () => { await saveMemo(); await sb.auth.signOut(); location.reload(); };
 for (const id of ["compose", "detail"]) $(id).addEventListener("click", (e) => { if (e.target === $(id)) closeAll(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
 $("lang").innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");

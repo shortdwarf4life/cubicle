@@ -123,3 +123,8 @@ html:lang(zh) .note,html:lang(zh) .big-note{font-size:19px;font-family:"Kaiti SC
 .note .st{margin-bottom:6px}.feed-item .st{margin-top:4px}
 .filed li{padding:0}.filed li button{width:100%;min-height:46px;background:none;border:0;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left}.filed li button span:first-child{overflow-wrap:anywhere}
 .filed li.nil{padding:12px}
+
+/* ---- private memo ---- */
+.sheet-panel{overflow-x:hidden}
+.memo-box{border-top:1px solid var(--line);padding-top:12px}.memo-box textarea{min-height:74px;background:#fffdf0}.memo-box small{font-size:13px;color:var(--muted)}#memo-state{color:var(--ok);margin-left:6px}
+.memo{display:block;font:500 12px/1.35 var(--body);color:#1d272d;border-top:1px dashed #0006;margin-top:8px;padding-top:5px;overflow:hidden;max-height:58px;overflow-wrap:anywhere}.doc .memo{grid-column:1/-1}
