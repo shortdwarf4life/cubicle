@@ -92,3 +92,25 @@ select,input[type=date],input[type=text],textarea{font:inherit;font-size:16px;pa
 .setup{margin:16px;padding:16px;background:#fff;border:1px solid var(--line);border-radius:8px;font-size:14px}
 .setup code{background:var(--office);padding:1px 5px;border-radius:4px}
 a{color:var(--memo)}
+
+/* ---- simpler layout ---- */
+.top{flex-wrap:wrap}.tools{display:flex;gap:8px;align-items:center}.tools select{width:auto;font-size:14px;padding:6px 8px;border-radius:99px}
+.btn,.tab,.tag,.back,.link,.foot button{min-height:44px}.tools .tag,.tools select{min-height:40px}
+h1.nameplate{margin:0;font-weight:400}h1.section-h{font-size:26px;margin-top:10px}.gap{margin-top:24px}
+.quick{margin:0 16px 14px}.start{justify-content:flex-start}.pad{margin:0 16px 14px}.wide{width:100%}.flat{margin:0}
+.wall{min-height:170px}.desk{min-height:18px}
+.card{margin:0 16px 16px}.card h3{font-size:18px}.card p{font-size:14px}.list+.card,.floor+.card{margin-top:18px}
+.invite,.welcome{background:var(--n-yellow);border-color:#d9bd3f}.invite p{color:var(--ink)}
+.welcome ol{margin:6px 0 0;padding:0;list-style:none;counter-reset:s}
+.welcome li{counter-increment:s;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:48px;border-top:1px solid #0002;font-weight:500}
+.welcome li::before{content:counter(s);width:28px;height:28px;border-radius:50%;border:2px solid;display:grid;place-items:center;font-size:14px;font-weight:600}
+.welcome li.ok{color:#5c5220}.welcome li.ok::before{content:"\2713";background:var(--ok);border-color:var(--ok);color:#fff}.welcome li.next{font-weight:600}
+.welcome small{display:block;font-weight:400;font-size:13px}
+.link{background:none;border:0;padding:0;text-decoration:underline;font-size:14px}
+.code{font-size:19px;padding:2px 10px}.codeline{margin:12px 0 0!important}
+.group-row{min-height:58px}.sheet{width:80%}.sheet:nth-child(2n){width:88%}
+.feed-item{grid-template-columns:34px minmax(0,1fr)}.feed-item .mini{width:34px;height:34px;padding:0;transform:rotate(-4deg)}.feed-item b,.feed-item .t,.feed-item .m{display:block}.feed-item .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.big-doc{position:relative}.big-doc h2{font-family:var(--body);font-weight:600;font-size:19px;margin:0 0 8px}
+#detail .wide{margin-bottom:12px}.btn.danger,.foot .danger{color:var(--bad);border-color:var(--bad)}
+.c-quote{max-height:90px;overflow:auto}
+html:lang(zh) .note,html:lang(zh) .big-note{font-size:19px;font-family:"Kaiti SC",KaiTi,var(--hand)}

@@ -1,85 +1,81 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-
-const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
-const COLORS = { yellow: "var(--n-yellow)", pink: "var(--n-pink)", green: "var(--n-green)", blue: "var(--n-blue)", orange: "var(--n-orange)" };
-const GMAIL_ON = false; // turn on once the Gmail server code is set up
-const TOKEN_KEY = "cubicle-gmail-token";
-
-const $ = (id) => document.getElementById(id);
-const view = $("view");
-
-/* ---------------- helpers ---------------- */
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-function hash(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); }
-const tilt = (id) => ((hash(id) % 9) - 4) * 0.9;
-function todayStr() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
-function ago(ts) {
-  const m = Math.round((Date.now() - new Date(ts).getTime()) / 60000);
-  if (m < 1) return "just now"; if (m < 60) return m + "m ago";
-  const h = Math.round(m / 60); if (h < 24) return h + "h ago"; return Math.round(h / 24) + "d ago";
-}
-function dueText(d) {
-  if (!d) return "";
-  const t = new Date(); t.setHours(0, 0, 0, 0);
-  const due = new Date(d + "T00:00:00");
-  const diff = Math.round((due - t) / 86400000);
-  if (diff < 0) return "Overdue"; if (diff === 0) return "Due today"; if (diff === 1) return "Due tomorrow";
-  if (diff < 7) return "Due " + due.toLocaleDateString(undefined, { weekday: "short" });
-  return "Due " + due.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-let toastT;
-function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2200); }
-function loadLevel(c) { return c <= 2 ? ["free", "Free"] : c <= 5 ? ["busy", "Busy"] : ["buried", "Buried"]; }
-
-/* ---------------- not set up yet ---------------- */
-if (SUPABASE_URL.includes("YOUR-PROJECT") || SUPABASE_ANON_KEY.includes("YOUR-ANON")) {
-  view.innerHTML = `<div class="setup"><b>Almost there.</b><p>Open <code>web/config.js</code> and paste in your Supabase project URL and anon key. The README walks you through it.</p></div>`;
-  throw new Error("Cubicle: config.js not filled in");
-}
+import { LANGS, pickLang, text } from "./strings.js?v=2";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-/* ---------------- state ---------------- */
+const $ = (id) => document.getElementById(id);
+const view = $("view");
+const HOME = location.origin + location.pathname;
+const COLORS = { yellow: "var(--n-yellow)", pink: "var(--n-pink)", green: "var(--n-green)", blue: "var(--n-blue)", orange: "var(--n-orange)" };
 const S = { me: null, profiles: {}, groups: [], members: [], notes: [] };
 const ui = { view: "desk", groupId: null, memberId: null, kind: "note", color: "yellow", replyTo: null };
 
-const nameOf = (id) => (id === S.me?.id ? "You" : S.profiles[id]?.name ?? "Someone");
+/* ---------- helpers ---------- */
+let lang = pickLang();
+const t = (key, v) => text(lang, key, v);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+};
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const tilt = (id) => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return ((Math.abs(h) % 9) - 4) * 0.7; };
+const rel = (n, unit) => new Intl.RelativeTimeFormat(lang, { numeric: "auto", style: "short" }).format(n, unit);
+function ago(ts) {
+  const m = Math.round((new Date(ts) - Date.now()) / 60000);
+  if (m > -60) return rel(Math.min(m, 0), "minute");
+  return m > -1440 ? rel(Math.round(m / 60), "hour") : rel(Math.round(m / 1440), "day");
+}
+function daysLeft(d) { const n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((new Date(d + "T00:00:00") - n) / 86400000); }
+function dueText(d) {
+  if (!d) return "";
+  const n = daysLeft(d);
+  if (n < 0) return t("late");
+  return t("due", { x: n < 2 ? rel(n, "day") : new Date(d + "T00:00:00").toLocaleDateString(lang, n < 7 ? { weekday: "short" } : { month: "short", day: "numeric" }) });
+}
+let toastT;
+function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2800); }
+function fail(error) { console.error("Cubicle:", error); toast(t("err")); }
+const level = (n) => (n <= 2 ? "free" : n <= 5 ? "busy" : "buried");
+const chip = (n) => `<span class="chip ${level(n)}"><i></i>${t(level(n))} &middot; ${t("toDo", { n })}</span>`;
+const profile = (id) => S.profiles[id]?.name ?? t("someone");
+const nameOf = (id) => (id === S.me?.id ? t("you") : profile(id));
 const groupOf = (id) => S.groups.find((g) => g.id === id);
 const membersOf = (gid) => S.members.filter((m) => m.group_id === gid);
+const matesOf = (gid) => membersOf(gid).filter((m) => m.user_id !== S.me.id);
+const hasMates = () => S.groups.some((g) => matesOf(g.id).length);
 
-/* ---------------- Gmail token ---------------- */
-function saveToken(session) {
-  if (!GMAIL_ON) return;
-  if (session?.provider_token) {
-    try { localStorage.setItem(TOKEN_KEY, JSON.stringify({ t: session.provider_token, exp: Date.now() + 55 * 60000 })); } catch {}
+// Risky buttons ask for a second tap
+function armed(btn) {
+  if (btn.dataset.armed) return true;
+  const label = btn.textContent;
+  btn.dataset.armed = "1"; btn.textContent = t("again"); btn.classList.add("danger");
+  setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = label; btn.classList.remove("danger"); } }, 3500);
+  return false;
+}
+
+/* ---------- invites ---------- */
+const codeInUrl = new URLSearchParams(location.search).get("join");
+if (codeInUrl) {
+  if (/^[a-z0-9]{6}$/i.test(codeInUrl)) store.set("cubicle-invite", codeInUrl.toUpperCase());
+  history.replaceState(null, "", location.pathname + location.hash);
+}
+let invite = store.get("cubicle-invite") || (codeInUrl && /^[a-z0-9]{6}$/i.test(codeInUrl) ? codeInUrl.toUpperCase() : null);
+function clearInvite() { invite = null; store.set("cubicle-invite", null); }
+
+async function joinGroup(code) {
+  const { data, error } = await sb.rpc("join_group", { p_code: code });
+  if (error) { if (String(error.message).includes("No group")) { clearInvite(); render(); return toast(t("badCode")); } return fail(error); }
+  clearInvite(); toast(t("joined", { x: data.name })); await loadAll(); openGroup(data.id);
+}
+async function shareInvite(g) {
+  const url = HOME + "?join=" + g.invite_code, msg = t("invText", { x: g.name });
+  if (navigator.share && matchMedia("(pointer:coarse)").matches) {
+    try { await navigator.share({ text: msg, url }); return; } catch (e) { if (e.name === "AbortError") return; }
   }
-}
-function getToken() {
-  try { const v = JSON.parse(localStorage.getItem(TOKEN_KEY)); return v && v.exp > Date.now() ? v.t : null; } catch { return null; }
-}
-function clearToken() { try { localStorage.removeItem(TOKEN_KEY); } catch {} }
-
-/* ---------------- auth ---------------- */
-function signIn(withGmail) {
-  const opts = { redirectTo: location.origin + location.pathname };
-  if (withGmail) { opts.scopes = GMAIL_SCOPE; opts.queryParams = { prompt: "consent" }; }
-  sb.auth.signInWithOAuth({ provider: "google", options: opts });
+  try { await navigator.clipboard.writeText(msg + " " + url); toast(t("copied")); } catch { toast(url); }
 }
 
-function renderSignedOut() {
-  $("nav").hidden = true; $("signout").hidden = true;
-  view.innerHTML = `
-    <section class="hero">
-      <h1>Your desk, minus the paper stack.</h1>
-      <p>Teammates stick notes on your desk. Big tasks land in your inbox tray.</p>
-      <div class="note" style="background:var(--n-yellow);transform:rotate(-3deg)"><span>Can you cover the 6am session Friday?</span><span class="from">from Priya</span></div>
-      <button class="google" type="button" id="signin">Sign in with Google</button>
-    </section>`;
-  $("signin").onclick = () => signIn(false);
-}
-
-/* ---------------- data ---------------- */
+/* ---------- data ---------- */
 async function loadAll() {
   const [p, g, m, n] = await Promise.all([
     sb.from("profiles").select("id,name"),
@@ -87,327 +83,233 @@ async function loadAll() {
     sb.from("group_members").select("group_id,user_id,role"),
     sb.from("notes").select("*").order("created_at", { ascending: false }).limit(800),
   ]);
-  const err = p.error || g.error || m.error || n.error;
-  if (err) { toast("Couldn't load: " + err.message); return; }
+  const error = p.error || g.error || m.error || n.error;
+  if (error) return fail(error);
   S.profiles = Object.fromEntries(p.data.map((x) => [x.id, x]));
   S.groups = g.data; S.members = m.data; S.notes = n.data;
   render();
 }
 let reloadT;
-function scheduleReload() { clearTimeout(reloadT); reloadT = setTimeout(loadAll, 400); }
+const reload = () => { clearTimeout(reloadT); reloadT = setTimeout(loadAll, 400); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.me) reload(); });
 
-function subscribe() {
-  sb.channel("cubicle-live")
-    .on("postgres_changes", { event: "*", schema: "public", table: "notes" }, scheduleReload)
-    .on("postgres_changes", { event: "*", schema: "public", table: "group_members" }, scheduleReload)
-    .subscribe();
-}
-
-/* ---------------- render ---------------- */
-function setTabs() {
-  $("tab-desk").setAttribute("aria-current", ui.view === "desk" ? "page" : "false");
-  $("tab-groups").setAttribute("aria-current", ui.view !== "desk" ? "page" : "false");
+/* ---------- pages ---------- */
+function paint(html) {
+  // Keep what someone is typing when a new note arrives
+  const kept = [...view.querySelectorAll("input")].map((i) => [i.id, i.value]), focus = document.activeElement?.id;
+  view.innerHTML = html;
+  for (const [id, v] of kept) if ($(id)) $(id).value = v;
+  if (kept.some(([id]) => id === focus)) $(focus)?.focus();
 }
 function render() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
   if (!S.me) return;
-  setTabs();
-  if (ui.view === "desk") renderDesk(S.me.id, null);
-  else if (ui.view === "groups") renderGroups();
-  else if (ui.view === "group") renderGroup();
-  else if (ui.view === "member") renderDesk(ui.memberId, ui.groupId);
+  $("tab-desk").setAttribute("aria-current", ui.view === "desk" ? "page" : "false");
+  $("tab-groups").setAttribute("aria-current", ui.view !== "desk" ? "page" : "false");
+  if (ui.view === "group" && groupOf(ui.groupId)) return renderGroup(groupOf(ui.groupId));
+  if (ui.view === "member" && groupOf(ui.groupId)) return renderDesk(ui.memberId, ui.groupId);
+  if (ui.view === "desk") return renderDesk(S.me.id, null);
+  ui.view = "groups"; renderGroups();
 }
+function go(v, groupId = null, memberId = null) { Object.assign(ui, { view: v, groupId, memberId }); render(); window.scrollTo(0, 0); }
+const openGroup = (id) => go("group", id);
+const openGroups = () => (S.groups.length === 1 ? openGroup(S.groups[0].id) : go("groups"));
 
-function noteCard(n) {
-  return `<button type="button" class="note" data-open="${n.id}" style="background:${COLORS[n.color] || COLORS.yellow};transform:rotate(${tilt(n.id)}deg)">
-    <span>${n.source ? `<span class="src">From email: ${esc(n.source)}</span>` : ""}${n.reply_to_text ? `<span class="quote">Replying to ${esc(nameOf(n.reply_to_from))}: &ldquo;${esc(n.reply_to_text)}&rdquo;</span>` : ""}${esc(n.body)}</span>
-    <span class="from">${n.due ? `<span class="due-tag">${dueText(n.due)}</span> &middot; ` : ""}${n.from_user === n.to_user ? (n.source ? "from your inbox" : "your note") : "from " + esc(nameOf(n.from_user))}${n.group_id && groupOf(n.group_id) ? " &middot; " + esc(groupOf(n.group_id).name) : ""}</span>
-  </button>`;
+function renderSignedOut() {
+  $("nav").hidden = true; $("signout").hidden = true;
+  view.innerHTML = `<section class="hero"><h1>${t("heroH")}</h1><p>${invite ? `<b>${t("heroInv")}</b>` : t("heroP")}</p>
+    <div class="note" style="background:var(--n-yellow);transform:rotate(-3deg)"><span>${t("heroNote")}</span><span class="from">${t("from", { x: "Priya" })}</span></div>
+    <button class="google" type="button" data-act="signin">${t("signin")}</button></section>`;
 }
-function docCard(n) {
-  return `<button type="button" class="doc" data-open="${n.id}"><span class="title">${esc(n.title || "Document")}</span><span class="due">${dueText(n.due)}</span>
-    <span class="meta">from ${esc(nameOf(n.from_user))} &middot; ${ago(n.created_at)}</span></button>`;
+function inviteCard() {
+  return invite ? `<section class="card invite"><h3>${t("invH")}</h3><p>${t("invP")}</p><div class="row start"><button type="button" class="btn primary" data-act="accept">${t("join")}</button><button type="button" class="btn" data-act="decline">${t("no")}</button></div></section>` : "";
 }
-function sortOpen(a, b) { const ad = a.due || "9999", bd = b.due || "9999"; return ad === bd ? new Date(b.created_at) - new Date(a.created_at) : ad.localeCompare(bd); }
+function welcome() {
+  if (invite || store.get("cubicle-welcome") === "off") return "";
+  const steps = [
+    ["w1", hasMates(), "invite"],
+    ["w2", S.notes.some((n) => n.from_user === S.me.id && n.to_user !== S.me.id), "compose"],
+    ["w3", S.notes.some((n) => n.to_user === S.me.id && n.status === "done"), null],
+  ];
+  if (steps.every((s) => s[1])) return "";
+  const next = steps.findIndex((s) => !s[1]);
+  return `<section class="card welcome"><h3>${t("w0")}</h3><ol>${steps.map(([k, ok, act], i) => `<li class="${ok ? "ok" : i === next ? "next" : ""}"><span>${t(k)}${i === next && !act ? `<small>${t("w3h")}</small>` : ""}</span>${i === next && act ? `<button type="button" class="btn primary" data-act="${act}">${t("start")}</button>` : ""}</li>`).join("")}</ol>
+    <button type="button" class="link" data-act="hide-welcome">${t("hide")}</button></section>`;
+}
+const quote = (n) => (n.reply_to_text ? `<span class="quote">${esc(t("re", { x: nameOf(n.reply_to_from) }))}: &ldquo;${esc(n.reply_to_text)}&rdquo;</span>` : "");
+const byline = (n) => (n.from_user === n.to_user ? t("mine") : esc(t("from", { x: nameOf(n.from_user) })));
+const noteCard = (n) => `<button type="button" class="note" data-open="${n.id}" style="background:${COLORS[n.color] || COLORS.yellow};transform:rotate(${tilt(n.id)}deg)"><span>${quote(n)}${esc(n.body)}</span>
+  <span class="from">${n.due ? `<span class="due-tag">${dueText(n.due)}</span> &middot; ` : ""}${byline(n)}</span></button>`;
+const docCard = (n) => `<button type="button" class="doc" data-open="${n.id}"><span class="title">${esc(n.title)}</span><span class="due">${dueText(n.due)}</span><span class="meta">${byline(n)} &middot; ${ago(n.created_at)}</span></button>`;
+const byDue = (a, b) => (a.due || "9999").localeCompare(b.due || "9999") || new Date(b.created_at) - new Date(a.created_at);
 
 function renderDesk(uid, gid) {
   const mine = uid === S.me.id;
-  let mineNotes = S.notes.filter((n) => n.to_user === uid && (!gid || n.group_id === gid));
-  const open = mineNotes.filter((n) => n.status === "open").sort(sortOpen);
-  const stickies = open.filter((n) => n.kind === "note");
-  const docs = open.filter((n) => n.kind === "doc");
-  const done = mineNotes.filter((n) => n.status === "done").sort((a, b) => new Date(b.done_at || 0) - new Date(a.done_at || 0)).slice(0, 30);
-  const lvl = loadLevel(open.length);
-  const today = todayStr();
-  const overdue = open.filter((n) => n.due && n.due < today).length;
-  const name = mine ? "My desk" : (S.profiles[uid]?.name ?? "Desk") + "’s desk";
-
-  let h = "";
-  if (!mine) h += `<button class="back" type="button" data-act="back-group">&larr; Back to ${esc(groupOf(gid)?.name ?? "group")}</button>`;
-  h += `<div class="plate"><div class="nameplate">${esc(name)}</div><div class="load">
-    <span class="chip ${lvl[0]}"><i></i>${lvl[1]}</span><span class="chip">${stickies.length} notes</span><span class="chip">${docs.length} docs</span>
-    ${overdue ? `<span class="chip buried"><i></i>${overdue} overdue</span>` : ""}</div></div>`;
-  h += `<section class="wall" aria-label="Sticky notes"><p class="wall-label">${mine ? "STUCK ON YOUR WALL" : "STUCK ON THIS WALL"}</p><div class="notes">`;
-  h += stickies.length ? stickies.map(noteCard).join("") : `<p class="empty">${mine ? "Wall is clear. Quick add a to-do below." : "Nothing stuck here right now."}</p>`;
-  h += `</div></section><section class="desk" aria-label="Inbox tray"><h3>INBOX TRAY</h3><div class="tray">`;
-  h += docs.length ? docs.map(docCard).join("") : `<p class="tray-empty">No documents waiting.</p>`;
-  h += `</div></section>`;
-
-  if (mine) {
-    h += `<form class="inline" id="quick" style="margin:14px 16px 0"><input type="text" id="q-text" maxlength="200" placeholder="Quick add a to-do for yourself…" aria-label="New to-do"><button class="btn primary" type="submit">Stick</button></form>`;
-    const tok = getToken();
-    if (GMAIL_ON) h += `<section class="card"><h3>Gmail to stickers</h3>
-      <div class="status ${tok ? "on" : ""}"><i></i><span id="g-status">${tok ? "Gmail connected." : "Connect Gmail to turn emails into stickers."}</span></div>
-      <p>Claude reads your new inbox emails and makes a sticky note for each task. Ads, newsletters and alerts are skipped. Each email is read once.</p>
-      ${tok ? `<div class="field"><label for="range">Look back</label><select id="range"><option value="1">Last day</option><option value="3" selected>Last 3 days</option><option value="7">Last week</option></select></div>
-        <div class="row"><button type="button" class="btn primary" id="check">Check inbox</button></div>`
-        : `<div class="row"><button type="button" class="btn primary" id="connect">Connect Gmail</button></div>`}
-    </section>`;
-    h += `<details class="drawer"><summary><span>Filed drawer</span><span>${done.length} done</span></summary><ul class="filed">
-      ${done.length ? done.map((n) => `<li><span>${esc(n.kind === "doc" ? n.title : n.body)}</span><span class="stamp-s">DONE</span></li>`).join("") : "<li>Nothing filed yet.</li>"}</ul></details>`;
-  } else {
-    h += `<div class="row" style="margin:16px 16px 0;justify-content:flex-start"><button type="button" class="btn primary" data-act="drop-here">Drop a note on ${esc(S.profiles[uid]?.name ?? "their")}’s desk</button></div>`;
-  }
-  view.innerHTML = h;
-
-  if (mine) {
-    $("quick").onsubmit = async (e) => {
-      e.preventDefault();
-      const t = $("q-text").value.trim(); if (!t) return;
-      const { error } = await sb.from("notes").insert({ to_user: S.me.id, from_user: S.me.id, body: t, color: "yellow" });
-      if (error) return toast("Couldn't save: " + error.message);
-      $("q-text").value = ""; toast("Stuck on your wall"); loadAll();
-    };
-    if ($("connect")) $("connect").onclick = () => signIn(true);
-    if ($("check")) $("check").onclick = checkInbox;
-  }
+  const notes = S.notes.filter((n) => n.to_user === uid && (!gid || n.group_id === gid));
+  const open = notes.filter((n) => n.status === "open").sort(byDue);
+  const quick = open.filter((n) => n.kind === "note"), big = open.filter((n) => n.kind === "doc");
+  const done = notes.filter((n) => n.status === "done").sort((a, b) => new Date(b.done_at || 0) - new Date(a.done_at || 0)).slice(0, 30);
+  const late = open.filter((n) => n.due && daysLeft(n.due) < 0).length;
+  const who = esc(profile(uid));
+  paint(`${mine ? inviteCard() + welcome() : `<button class="back" type="button" data-act="back-group">&larr; ${t("back")}</button>`}
+    <div class="plate"><h1 class="nameplate">${mine ? t("desk") : t("deskOf", { x: who })}</h1><div class="load">${chip(open.length)}${late ? `<span class="chip buried"><i></i>${t("overdue", { n: late })}</span>` : ""}</div></div>
+    ${mine ? `<form class="inline quick" id="quick"><input type="text" id="q-text" maxlength="200" placeholder="${t("addPh")}" aria-label="${t("addPh")}"><button class="btn primary" type="submit">${t("add")}</button></form>`
+      : `<div class="row start pad"><button type="button" class="btn primary" data-act="send-here">${t("sendTo", { x: who })}</button></div>`}
+    <section class="wall"><div class="notes">${quick.map(noteCard).join("") || `<p class="empty">${mine ? (big.length ? "" : t("clear")) : t("clearO")}</p>`}</div></section>
+    <section class="desk">${big.length ? `<h3>${t("tray")}</h3><div class="tray">${big.map(docCard).join("")}</div>` : ""}</section>
+    ${mine ? `<details class="drawer"><summary><span>${t("finished")}</span><span>${done.length}</span></summary><ul class="filed">${done.map((n) => `<li><span>${esc(n.title || n.body)}</span></li>`).join("") || `<li>${t("none")}</li>`}</ul></details>` : ""}`);
 }
-
 function renderGroups() {
-  let h = `<h2 class="section-h">Groups</h2><p class="sub">A group is your office floor. Everyone in it can drop notes on each other’s desks.</p><div class="list">`;
-  if (!S.groups.length) h += `<p class="sub" style="margin:0 0 12px">You’re not in a group yet. Make one and share the code, or join with a code someone sent you.</p>`;
-  for (const g of S.groups) {
-    const count = membersOf(g.id).length;
-    const myOpen = S.notes.filter((n) => n.group_id === g.id && n.to_user === S.me.id && n.status === "open").length;
-    h += `<button type="button" class="group-row" data-group="${g.id}"><div><b>${esc(g.name)}</b><br><span>${count} ${count === 1 ? "person" : "people"}</span></div><span class="chip">${myOpen} for you</span></button>`;
-  }
-  h += `</div>
-    <section class="card"><h3>Make a group</h3><form class="inline" id="new-group"><input type="text" id="g-name" maxlength="60" placeholder="e.g. Design team" aria-label="Group name"><button class="btn primary" type="submit">Create</button></form></section>
-    <section class="card"><h3>Join a group</h3><form class="inline" id="join-group"><input type="text" id="g-code" maxlength="6" placeholder="6-letter code" aria-label="Invite code" style="text-transform:uppercase"><button class="btn primary" type="submit">Join</button></form></section>`;
-  view.innerHTML = h;
-
-  $("new-group").onsubmit = async (e) => {
-    e.preventDefault(); const name = $("g-name").value.trim(); if (!name) return;
-    const { data, error } = await sb.rpc("create_group", { p_name: name });
-    if (error) return toast("Couldn't create: " + error.message);
-    toast("Group made. Share the code!"); await loadAll(); openGroup(data.id);
-  };
-  $("join-group").onsubmit = async (e) => {
-    e.preventDefault(); const code = $("g-code").value.trim(); if (code.length < 6) return toast("Codes are 6 characters");
-    const { data, error } = await sb.rpc("join_group", { p_code: code });
-    if (error) return toast(error.message.includes("No group") ? "No group has that code" : "Couldn't join: " + error.message);
-    toast("You joined " + data.name); await loadAll(); openGroup(data.id);
-  };
+  paint(`${inviteCard()}<h1 class="section-h">${t("groups")}</h1><p class="sub">${t("grpP")}</p>
+    <div class="list">${S.groups.map((g) => `<button type="button" class="group-row" data-group="${g.id}"><b>${esc(g.name)}</b><span class="chip">${t("people", { n: membersOf(g.id).length })}</span></button>`).join("")}</div>
+    <section class="card"><h3>${t("mkH")}</h3><form class="inline" id="new-group"><input type="text" id="g-name" maxlength="60" placeholder="${t("mkPh")}" aria-label="${t("mkH")}"><button class="btn primary" type="submit">${t("create")}</button></form></section>
+    <section class="card"><h3>${t("jnH")}</h3><form class="inline" id="join-group"><input type="text" id="g-code" maxlength="6" placeholder="${t("jnPh")}" aria-label="${t("jnH")}" autocapitalize="characters" autocomplete="off"><button class="btn" type="submit">${t("join")}</button></form></section>`);
 }
-function openGroup(id) { ui.view = "group"; ui.groupId = id; render(); window.scrollTo(0, 0); }
-
-function renderGroup() {
-  const g = groupOf(ui.groupId);
-  if (!g) { ui.view = "groups"; return render(); }
-  const mem = membersOf(g.id);
-  let h = `<button class="back" type="button" data-act="groups">&larr; All groups</button>
-    <h2 class="section-h">${esc(g.name)}</h2>
-    <p class="sub">Invite code: <span class="code">${esc(g.invite_code)}</span> <button type="button" class="btn" data-act="copy" style="margin-left:8px;padding:6px 10px">Copy</button></p>
-    <div class="floor">`;
-  for (const m of mem) {
-    const open = S.notes.filter((n) => n.group_id === g.id && n.to_user === m.user_id && n.status === "open").length;
-    const lvl = loadLevel(open);
-    let sheets = ""; for (let i = 0; i < Math.min(open, 10); i++) sheets += `<span class="sheet" style="width:${70 + ((i * 13) % 25)}%;margin-left:${(i * 7) % 10}%"></span>`;
-    h += `<button type="button" class="cube" data-member="${m.user_id}"><span class="who">${esc(m.user_id === S.me.id ? "You" : S.profiles[m.user_id]?.name ?? "Member")}</span>
-      <span class="role">${m.role === "owner" ? "Started the group" : "Member"}</span><span class="pile" aria-hidden="true">${sheets}</span>
-      <span class="chip ${lvl[0]}"><i></i>${lvl[1]} &middot; ${open} open</span></button>`;
-  }
-  h += `</div><h2 class="section-h" style="margin-top:22px">Just dropped</h2><div class="feed">`;
+function renderGroup(g) {
+  const mem = membersOf(g.id).sort((a, b) => (a.user_id === S.me.id) - (b.user_id === S.me.id));
   const feed = S.notes.filter((n) => n.group_id === g.id).slice(0, 12);
-  if (!feed.length) h += `<p class="sub" style="margin:0">No notes yet. Tap a desk to drop the first one.</p>`;
-  for (const n of feed) {
-    const mini = n.kind === "doc" ? `<div class="mini docmini"><b style="color:var(--ink)">${esc(n.title)}</b><br>${esc(n.body.slice(0, 40))}</div>`
-      : `<div class="mini" style="background:${COLORS[n.color]};transform:rotate(${tilt(n.id)}deg)">${esc(n.body)}</div>`;
-    h += `<button type="button" class="feed-item" data-member="${n.to_user}">${mini}<div><div class="t"><b>${esc(nameOf(n.from_user))}</b> ${n.kind === "doc" ? "put a document in" : "stuck a note on"} <b>${n.to_user === S.me.id ? "your" : esc(nameOf(n.to_user)) + "’s"}</b> desk</div>
-      <div class="m">${ago(n.created_at)}${n.status === "done" ? " &middot; done" : ""}</div></div></button>`;
-  }
-  h += `</div><div class="foot"><span>Notes in a group can be seen by everyone in it.</span><button type="button" data-act="leave">Leave group</button></div>`;
-  view.innerHTML = h;
+  paint(`<button class="back" type="button" data-act="groups">&larr; ${t("all")}</button><h1 class="section-h">${esc(g.name)}</h1>
+    <p class="sub">${mem.length > 1 ? t("tapDesk") : t("alone")}</p>
+    <div class="floor">${mem.map((m) => { const n = S.notes.filter((x) => x.group_id === g.id && x.to_user === m.user_id && x.status === "open").length;
+      return `<button type="button" class="cube" data-member="${m.user_id}"><span class="who">${esc(nameOf(m.user_id))}</span><span class="pile" aria-hidden="true">${`<span class="sheet"></span>`.repeat(Math.min(n, 9))}</span>${chip(n)}</button>`; }).join("")}</div>
+    <section class="card"><button type="button" class="btn primary wide" data-act="share">${t("invite")}</button><p class="codeline">${t("orCode")} <span class="code">${esc(g.invite_code)}</span></p></section>
+    <h2 class="section-h gap">${t("recent")}</h2><div class="feed">${feed.map((n) => `<button type="button" class="feed-item" data-open="${n.id}"><span class="mini" style="background:${n.kind === "doc" ? "var(--paper)" : COLORS[n.color]}"></span><span><b>${esc(nameOf(n.from_user))} &rarr; ${esc(nameOf(n.to_user))}</b><span class="t">${esc(n.title || n.body)}</span><span class="m">${ago(n.created_at)}${n.status === "done" ? " &middot; " + t("done") : ""}</span></span></button>`).join("") || `<p class="sub flat">${t("noNotes")}</p>`}</div>
+    <div class="foot"><span>${t("seen")}</span><button type="button" data-act="leave">${t("leave")}</button></div>`);
 }
 
-/* ---------------- detail ---------------- */
+/* ---------- one note ---------- */
 function openDetail(id) {
   const n = S.notes.find((x) => x.id === id); if (!n) return;
   const toMe = n.to_user === S.me.id, fromMe = n.from_user === S.me.id;
-  const quote = n.reply_to_text ? `<span class="quote">Replying to ${esc(nameOf(n.reply_to_from))}: &ldquo;${esc(n.reply_to_text)}&rdquo;</span>` : "";
-  const src = n.source ? `<span class="quote">From email: ${esc(n.source)}</span>` : "";
-  let h = n.kind === "note"
-    ? `<div class="big-note" id="paper" style="background:${COLORS[n.color]}">${src}${quote}${esc(n.body)}<span class="stamp" id="stamp">DONE</span></div>`
-    : `<div class="big-doc" id="paper" style="position:relative"><div class="memo-h"><span>TO:</span><span>${esc(S.profiles[n.to_user]?.name)}</span><span>FROM:</span><span>${esc(S.profiles[n.from_user]?.name)}</span><span>RE:</span><span>${esc(n.title)}</span><span>DUE:</span><span>${esc(n.due || "No date")}</span></div><div class="memo-body">${quote}${esc(n.body)}</div><span class="stamp" id="stamp">DONE</span></div>`;
-  h += `<p class="detail-meta">${fromMe && toMe ? "Your note" : "From " + esc(nameOf(n.from_user))} &middot; ${ago(n.created_at)}${n.due ? " &middot; " + dueText(n.due) : ""}</p>`;
-  if (n.source_link && n.source_link.startsWith("https://mail.google.com/")) h += `<p class="detail-meta"><a href="${esc(n.source_link)}" target="_blank" rel="noopener">Open the email in Gmail</a></p>`;
-  h += `<div class="row"><button type="button" class="btn" data-d="close">Close</button>`;
-  if (toMe && !fromMe && n.group_id) h += `<button type="button" class="btn" data-d="reply">Reply</button>`;
-  if (toMe || fromMe) h += `<button type="button" class="btn" data-d="crumple">${toMe ? "Crumple" : "Take it back"}</button>`;
-  if (toMe && n.status === "open") h += `<button type="button" class="btn good" data-d="done">Stamp done</button>`;
-  h += `</div>`;
-  const body = $("detail-body"); body.innerHTML = h; body.dataset.id = id;
-  $("detail").classList.add("open");
+  $("detail-body").innerHTML = `${n.kind === "note" ? `<div class="big-note" id="paper" style="background:${COLORS[n.color]}">${quote(n)}${esc(n.body)}<span class="stamp" id="stamp">${t("doneB")}</span></div>`
+    : `<div class="big-doc" id="paper"><h2>${esc(n.title)}</h2><div class="memo-body">${quote(n)}${esc(n.body)}</div><span class="stamp" id="stamp">${t("doneB")}</span></div>`}
+    <p class="detail-meta">${byline(n)} &middot; ${ago(n.created_at)}${n.due ? " &middot; " + dueText(n.due) : ""}</p>
+    ${toMe && n.status === "open" ? `<button type="button" class="btn good wide" data-d="done">${t("doneB")}</button>` : ""}
+    <div class="row">${toMe || fromMe ? `<button type="button" class="btn" data-d="del">${t("del")}</button>` : ""}${toMe && !fromMe && n.group_id && S.profiles[n.from_user] ? `<button type="button" class="btn" data-d="reply">${t("reply")}</button>` : ""}<button type="button" class="btn" data-d="close">${t("close")}</button></div>`;
+  $("detail-body").dataset.id = id; $("detail").classList.add("open"); $("detail-body").querySelector("button").focus();
 }
-const closeDetail = () => $("detail").classList.remove("open");
+const closeAll = () => { $("detail").classList.remove("open"); $("compose").classList.remove("open"); };
 $("detail-body").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-d]"); if (!b) return;
-  const id = $("detail-body").dataset.id, n = S.notes.find((x) => x.id === id);
-  if (b.dataset.d === "close") return closeDetail();
-  if (b.dataset.d === "reply") { closeDetail(); return openCompose({ to: n.from_user, group: n.group_id, orig: n }); }
-  if (b.dataset.d === "done") {
-    $("stamp").classList.add("go");
-    const { error } = await sb.from("notes").update({ status: "done", done_at: new Date().toISOString() }).eq("id", id);
-    setTimeout(() => { closeDetail(); if (error) toast("Couldn't save: " + error.message); else { toast("Filed in your drawer"); loadAll(); } }, 650);
-  }
-  if (b.dataset.d === "crumple") {
-    $("paper").classList.add("crumple");
-    const { error } = await sb.from("notes").delete().eq("id", id);
-    setTimeout(() => { closeDetail(); if (error) toast("Couldn't delete: " + error.message); else { toast("Tossed in the bin"); loadAll(); } }, 480);
-  }
+  const id = $("detail-body").dataset.id, n = S.notes.find((x) => x.id === id), act = b.dataset.d;
+  if (act === "close" || !n) return closeAll();
+  if (act === "reply") { closeAll(); return openCompose({ to: n.from_user, group: n.group_id, orig: n }); }
+  if (act === "del" && !armed(b)) return;
+  b.disabled = true;
+  const q = act === "done" ? sb.from("notes").update({ status: "done", done_at: new Date().toISOString() }) : sb.from("notes").delete();
+  const { error } = await q.eq("id", id);
+  if (error) { b.disabled = false; return fail(error); }
+  if (act === "done") $("stamp").classList.add("go"); else $("paper").classList.add("crumple");
+  setTimeout(() => { closeAll(); toast(t(act === "done" ? "filed" : "deleted")); loadAll(); }, 550);
 });
-$("detail").addEventListener("click", (e) => { if (e.target === $("detail")) closeDetail(); });
 
-/* ---------------- compose ---------------- */
-const sw = $("swatches");
-for (const k of Object.keys(COLORS)) {
-  const b = document.createElement("button"); b.type = "button"; b.className = "sw"; b.style.background = COLORS[k];
-  b.dataset.c = k; b.setAttribute("aria-label", k + " note"); sw.appendChild(b);
-}
+/* ---------- send a note ---------- */
+$("swatches").innerHTML = Object.keys(COLORS).map((k) => `<button type="button" class="sw" data-c="${k}" aria-label="${k}" style="background:${COLORS[k]}"></button>`).join("");
 function setKind(k) {
   ui.kind = k;
   $("k-note").setAttribute("aria-pressed", k === "note"); $("k-doc").setAttribute("aria-pressed", k === "doc");
-  $("f-title").hidden = k !== "doc"; $("f-color").hidden = k !== "note";
-  $("c-text-l").textContent = k === "doc" ? "Details" : "Note";
-  $("c-text").maxLength = k === "doc" ? 1000 : 200;
-  $("kind-hint").textContent = k === "doc" ? "A document is a bigger task. It lands in their inbox tray." : "A sticky note is a quick ask or reminder.";
+  $("f-title").hidden = k !== "doc"; $("f-color").hidden = k !== "note"; $("c-text").maxLength = k === "doc" ? 1000 : 200;
 }
-function setColor(c) { ui.color = c; sw.querySelectorAll(".sw").forEach((b) => b.setAttribute("aria-pressed", b.dataset.c === c)); }
+function setColor(c) { ui.color = c; document.querySelectorAll(".sw").forEach((b) => b.setAttribute("aria-pressed", b.dataset.c === c)); }
 $("k-note").onclick = () => setKind("note"); $("k-doc").onclick = () => setKind("doc");
-sw.onclick = (e) => { const b = e.target.closest(".sw"); if (b) setColor(b.dataset.c); };
-
+$("swatches").onclick = (e) => { const b = e.target.closest(".sw"); if (b) setColor(b.dataset.c); };
 function openCompose({ to, group, orig } = {}) {
-  let opts = `<option value="self|">My own desk (private)</option>`;
-  for (const g of S.groups) {
-    const others = membersOf(g.id).filter((m) => m.user_id !== S.me.id);
-    if (!others.length) continue;
-    opts += `<optgroup label="${esc(g.name)}">` + others.map((m) => `<option value="${g.id}|${m.user_id}">${esc(S.profiles[m.user_id]?.name ?? "Member")}</option>`).join("") + `</optgroup>`;
-  }
-  $("c-to").innerHTML = opts;
-  $("c-to").value = to && group ? `${group}|${to}` : "self|";
-  $("c-text").value = ""; $("c-title").value = ""; $("c-due").value = "";
+  $("c-to").innerHTML = S.groups.filter((g) => matesOf(g.id).length).map((g) => `<optgroup label="${esc(g.name)}">${matesOf(g.id).map((m) => `<option value="${g.id}|${m.user_id}">${esc(profile(m.user_id))}</option>`).join("")}</optgroup>`).join("") + `<option value="self|">${t("meOnly")}</option>`;
+  if (to && group) $("c-to").value = `${group}|${to}`;
+  $("c-text").value = $("c-title").value = $("c-due").value = "";
   setKind("note"); setColor("yellow");
-  const q = $("c-quote");
-  if (orig) {
-    ui.replyTo = { text: (orig.kind === "doc" ? orig.title + ": " : "") + orig.body, from: orig.from_user };
-    q.innerHTML = `<b>Replying to ${esc(nameOf(orig.from_user))}</b>&ldquo;${esc(ui.replyTo.text.slice(0, 400))}&rdquo;`; q.hidden = false;
-    if (orig.kind === "doc") $("c-title").value = "Re: " + (orig.title || "");
-    $("compose-h").textContent = "Reply to " + nameOf(orig.from_user);
-  } else { ui.replyTo = null; q.hidden = true; $("compose-h").textContent = "Drop something on a desk"; }
+  ui.replyTo = orig ? { text: ((orig.title ? orig.title + ": " : "") + orig.body).slice(0, 400), from: orig.from_user } : null;
+  $("c-quote").hidden = !orig; $("c-quote").textContent = orig ? ui.replyTo.text : "";
+  $("compose-h").textContent = orig ? t("re", { x: nameOf(orig.from_user) }) : t("send");
   $("compose").classList.add("open"); $("c-text").focus();
 }
-$("c-cancel").onclick = () => $("compose").classList.remove("open");
-$("compose").addEventListener("click", (e) => { if (e.target === $("compose")) $("compose").classList.remove("open"); });
+$("c-cancel").onclick = closeAll;
 $("compose-form").onsubmit = async (e) => {
   e.preventDefault();
-  const text = $("c-text").value.trim(), title = $("c-title").value.trim();
-  if (!text) { $("c-text").focus(); return toast("Write something on it first"); }
-  if (ui.kind === "doc" && !title) { $("c-title").focus(); return toast("Give the document a title"); }
-  const [gid, uid] = $("c-to").value.split("|");
-  const row = {
-    to_user: gid === "self" ? S.me.id : uid, from_user: S.me.id, group_id: gid === "self" ? null : gid,
-    kind: ui.kind, color: ui.color, body: text, title: ui.kind === "doc" ? title : null, due: $("c-due").value || null,
-    reply_to_text: ui.replyTo ? ui.replyTo.text.slice(0, 400) : null, reply_to_from: ui.replyTo ? ui.replyTo.from : null,
-  };
+  const body = $("c-text").value.trim(), title = $("c-title").value.trim(), doc = ui.kind === "doc";
+  if (doc && !title) { $("c-title").focus(); return toast(t("needT")); }
+  if (!body) { $("c-text").focus(); return toast(t("write")); }
+  const [gid, uid] = $("c-to").value.split("|"), self = gid === "self";
   $("c-send").disabled = true;
-  const { error } = await sb.from("notes").insert(row);
+  const { error } = await sb.from("notes").insert({
+    to_user: self ? S.me.id : uid, from_user: S.me.id, group_id: self ? null : gid, kind: ui.kind, color: ui.color, body,
+    title: doc ? title : null, due: $("c-due").value || null, reply_to_text: ui.replyTo?.text ?? null, reply_to_from: ui.replyTo?.from ?? null,
+  });
   $("c-send").disabled = false;
-  if (error) return toast("Couldn't send: " + error.message);
-  $("compose").classList.remove("open");
-  toast(gid === "self" ? "Stuck on your desk" : "Stuck on " + nameOf(uid) + "’s desk");
-  loadAll();
+  if (error) return fail(error);
+  closeAll(); toast(self ? t("added") : t("sent", { x: profile(uid) })); loadAll();
 };
 
-/* ---------------- Gmail check ---------------- */
-async function checkInbox() {
-  const token = getToken();
-  if (!token) { toast("Connect Gmail first"); return render(); }
-  const btn = $("check"); btn.disabled = true; btn.textContent = "Checking…";
-  $("g-status").textContent = "Reading your new emails…";
+/* ---------- clicks ---------- */
+view.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = e.target.querySelector("input"), v = input.value.trim(), btn = e.target.querySelector("button");
+  if (!v) return input.focus();
+  btn.disabled = true;
   try {
-    const { data, error } = await sb.functions.invoke("gmail-to-stickers", {
-      body: { provider_token: token, days: Number($("range").value), today: todayStr(), name: S.me.name },
-    });
-    if (error) {
-      let detail = {}; try { detail = await error.context.json(); } catch {}
-      if (detail.error === "GMAIL_AUTH") { clearToken(); toast("Gmail sign-in expired. Tap Connect Gmail."); return render(); }
-      throw new Error(detail.error || error.message);
-    }
-    toast(data.read === 0 ? "No new emails to read" : data.made ? `Made ${data.made} sticker${data.made === 1 ? "" : "s"} from ${data.read} email${data.read === 1 ? "" : "s"}` : `Read ${data.read} emails, no to-dos found`);
-    await loadAll(); window.scrollTo({ top: 0, behavior: "smooth" });
-  } catch (err) {
-    toast("Couldn't check Gmail: " + (err.message || err));
-    if ($("g-status")) $("g-status").textContent = "Gmail connected. Last check failed.";
-  } finally {
-    if ($("check")) { $("check").disabled = false; $("check").textContent = "Check inbox"; }
-  }
-}
-
-/* ---------------- clicks ---------------- */
-view.addEventListener("click", async (e) => {
-  const o = e.target.closest("[data-open]"); if (o) return openDetail(o.dataset.open);
-  const g = e.target.closest("[data-group]"); if (g) return openGroup(g.dataset.group);
-  const m = e.target.closest("[data-member]");
-  if (m) {
-    if (m.dataset.member === S.me.id) { ui.view = "desk"; } else { ui.view = "member"; ui.memberId = m.dataset.member; }
-    render(); return window.scrollTo(0, 0);
-  }
-  const a = e.target.closest("[data-act]"); if (!a) return;
-  const act = a.dataset.act;
-  if (act === "groups") { ui.view = "groups"; render(); }
-  if (act === "back-group") openGroup(ui.groupId);
-  if (act === "drop-here") openCompose({ to: ui.memberId, group: ui.groupId });
-  if (act === "copy") {
-    const code = groupOf(ui.groupId)?.invite_code;
-    try { await navigator.clipboard.writeText(code); toast("Code copied"); } catch { toast("Code: " + code); }
-  }
-  if (act === "leave") {
-    if (!window.confirm("Leave this group? Notes in it will disappear from your desk.")) return;
-    const { error } = await sb.from("group_members").delete().eq("group_id", ui.groupId).eq("user_id", S.me.id);
-    if (error) return toast("Couldn't leave: " + error.message);
-    toast("You left the group"); ui.view = "groups"; loadAll();
-  }
+    if (e.target.id === "quick") {
+      const { error } = await sb.from("notes").insert({ to_user: S.me.id, from_user: S.me.id, body: v, color: "yellow" });
+      if (error) return fail(error);
+      input.value = ""; toast(t("added")); await loadAll();
+    } else if (e.target.id === "new-group") {
+      const { data, error } = await sb.rpc("create_group", { p_name: v });
+      if (error) return fail(error);
+      input.value = ""; toast(t("made")); await loadAll(); openGroup(data.id);
+    } else if (e.target.id === "join-group") await joinGroup(v.toUpperCase());
+  } finally { btn.disabled = false; }
 });
-$("tab-desk").onclick = () => { ui.view = "desk"; render(); window.scrollTo(0, 0); };
-$("tab-groups").onclick = () => { ui.view = "groups"; render(); window.scrollTo(0, 0); };
+view.addEventListener("click", async (e) => {
+  const el = e.target.closest("[data-open],[data-group],[data-member],[data-act]"); if (!el) return;
+  const d = el.dataset;
+  if (d.open) return openDetail(d.open);
+  if (d.group) return openGroup(d.group);
+  if (d.member) return d.member === S.me.id ? go("desk") : go("member", ui.groupId, d.member);
+  const acts = {
+    signin: () => sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: HOME } }),
+    accept: () => joinGroup(invite),
+    decline: () => { clearInvite(); render(); },
+    invite: openGroups,
+    compose: () => openCompose(),
+    "hide-welcome": () => { store.set("cubicle-welcome", "off"); render(); },
+    groups: () => go("groups"),
+    "back-group": () => openGroup(ui.groupId),
+    "send-here": () => openCompose({ to: ui.memberId, group: ui.groupId }),
+    share: () => shareInvite(groupOf(ui.groupId)),
+    leave: async () => {
+      if (!armed(el)) return;
+      const { error } = await sb.from("group_members").delete().eq("group_id", ui.groupId).eq("user_id", S.me.id);
+      if (error) return fail(error);
+      toast(t("left")); ui.view = "groups"; loadAll();
+    },
+  };
+  acts[d.act]?.();
+});
+$("tab-desk").onclick = () => go("desk");
+$("tab-groups").onclick = openGroups;
 $("open-compose").onclick = () => openCompose(ui.view === "member" ? { to: ui.memberId, group: ui.groupId } : {});
-$("signout").onclick = async () => { clearToken(); await sb.auth.signOut(); location.reload(); };
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeDetail(); $("compose").classList.remove("open"); } });
+$("signout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+for (const id of ["compose", "detail"]) $(id).addEventListener("click", (e) => { if (e.target === $(id)) closeAll(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
+$("lang").innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+$("lang").value = lang;
+$("lang").onchange = () => { lang = $("lang").value; store.set("cubicle-lang", lang); render(); if (!S.me) renderSignedOut(); };
 
-/* ---------------- start ---------------- */
+/* ---------- start ---------- */
 let started = false;
 async function start(session) {
-  if (!session) { S.me = null; return renderSignedOut(); }
-  saveToken(session);
+  if (!session) { S.me = null; started = false; render(); return renderSignedOut(); }
   if (started) return;
   started = true;
+  const u = session.user;
+  const { data } = await sb.from("profiles").select("id,name").eq("id", u.id).maybeSingle();
+  S.me = data || { id: u.id, name: u.user_metadata?.full_name || "" };
   $("nav").hidden = false; $("signout").hidden = false;
-  const { data: prof } = await sb.from("profiles").select("id,name").eq("id", session.user.id).maybeSingle();
-  S.me = prof || { id: session.user.id, name: session.user.user_metadata?.full_name || "You" };
   await loadAll();
-  subscribe();
+  sb.channel("cubicle-live")
+    .on("postgres_changes", { event: "*", schema: "public", table: "notes" }, reload)
+    .on("postgres_changes", { event: "*", schema: "public", table: "group_members" }, reload)
+    .subscribe();
 }
-sb.auth.onAuthStateChange((event, session) => {
-  if (event === "SIGNED_OUT") { started = false; S.me = null; renderSignedOut(); return; }
-  if (session) start(session);
-});
+sb.auth.onAuthStateChange((event, session) => { if (event === "SIGNED_OUT") start(null); else if (session) setTimeout(() => start(session), 0); });
 sb.auth.getSession().then(({ data }) => start(data.session));
