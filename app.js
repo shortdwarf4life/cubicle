@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { LANGS, pickLang, text } from "./strings.js?v=2";
+import { LANGS, pickLang, text } from "./strings.js?v=3";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (id) => document.getElementById(id);
@@ -8,7 +8,7 @@ const view = $("view");
 const HOME = location.origin + location.pathname;
 const COLORS = { yellow: "var(--n-yellow)", pink: "var(--n-pink)", green: "var(--n-green)", blue: "var(--n-blue)", orange: "var(--n-orange)" };
 const S = { me: null, profiles: {}, groups: [], members: [], notes: [] };
-const ui = { view: "desk", groupId: null, memberId: null, kind: "note", color: "yellow", replyTo: null };
+const ui = { view: "desk", groupId: null, memberId: null, kind: "note", color: "yellow" };
 
 /* ---------- helpers ---------- */
 let lang = pickLang();
@@ -35,6 +35,10 @@ function dueText(d) {
 let toastT;
 function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2800); }
 function fail(error) { console.error("Cubicle:", error); toast(t("err")); }
+// Notes that still need attention, and the three answers a person can give
+const isOpen = (n) => n.status === "open" || n.status === "doing";
+const STATUS = { doing: "doing", done: "doneB", declined: "declined" };
+const statusTag = (n) => (STATUS[n.status] ? `<span class="st st-${n.status}">${t(STATUS[n.status])}</span>` : "");
 const level = (n) => (n <= 2 ? "free" : n <= 5 ? "busy" : "buried");
 const chip = (n) => `<span class="chip ${level(n)}"><i></i>${t(level(n))} &middot; ${t("toDo", { n })}</span>`;
 const profile = (id) => S.profiles[id]?.name ?? t("someone");
@@ -130,7 +134,7 @@ function welcome() {
   const steps = [
     ["w1", hasMates(), "invite"],
     ["w2", S.notes.some((n) => n.from_user === S.me.id && n.to_user !== S.me.id), "compose"],
-    ["w3", S.notes.some((n) => n.to_user === S.me.id && n.status === "done"), null],
+    ["w3", S.notes.some((n) => n.to_user === S.me.id && n.status !== "open"), null],
   ];
   if (steps.every((s) => s[1])) return "";
   const next = steps.findIndex((s) => !s[1]);
@@ -139,17 +143,17 @@ function welcome() {
 }
 const quote = (n) => (n.reply_to_text ? `<span class="quote">${esc(t("re", { x: nameOf(n.reply_to_from) }))}: &ldquo;${esc(n.reply_to_text)}&rdquo;</span>` : "");
 const byline = (n) => (n.from_user === n.to_user ? t("mine") : esc(t("from", { x: nameOf(n.from_user) })));
-const noteCard = (n) => `<button type="button" class="note" data-open="${n.id}" style="background:${COLORS[n.color] || COLORS.yellow};transform:rotate(${tilt(n.id)}deg)"><span>${quote(n)}${esc(n.body)}</span>
+const noteCard = (n) => `<button type="button" class="note" data-open="${n.id}" style="background:${COLORS[n.color] || COLORS.yellow};transform:rotate(${tilt(n.id)}deg)"><span>${statusTag(n)}${quote(n)}${esc(n.body)}</span>
   <span class="from">${n.due ? `<span class="due-tag">${dueText(n.due)}</span> &middot; ` : ""}${byline(n)}</span></button>`;
-const docCard = (n) => `<button type="button" class="doc" data-open="${n.id}"><span class="title">${esc(n.title)}</span><span class="due">${dueText(n.due)}</span><span class="meta">${byline(n)} &middot; ${ago(n.created_at)}</span></button>`;
+const docCard = (n) => `<button type="button" class="doc" data-open="${n.id}"><span class="title">${esc(n.title)}</span><span class="due">${dueText(n.due)}</span><span class="meta">${statusTag(n)} ${byline(n)} &middot; ${ago(n.created_at)}</span></button>`;
 const byDue = (a, b) => (a.due || "9999").localeCompare(b.due || "9999") || new Date(b.created_at) - new Date(a.created_at);
 
 function renderDesk(uid, gid) {
   const mine = uid === S.me.id;
   const notes = S.notes.filter((n) => n.to_user === uid && (!gid || n.group_id === gid));
-  const open = notes.filter((n) => n.status === "open").sort(byDue);
+  const open = notes.filter(isOpen).sort(byDue);
   const quick = open.filter((n) => n.kind === "note"), big = open.filter((n) => n.kind === "doc");
-  const done = notes.filter((n) => n.status === "done").sort((a, b) => new Date(b.done_at || 0) - new Date(a.done_at || 0)).slice(0, 30);
+  const done = notes.filter((n) => !isOpen(n)).sort((a, b) => new Date(b.done_at || 0) - new Date(a.done_at || 0)).slice(0, 30);
   const late = open.filter((n) => n.due && daysLeft(n.due) < 0).length;
   const who = esc(profile(uid));
   paint(`${mine ? inviteCard() + welcome() : `<button class="back" type="button" data-act="back-group">&larr; ${t("back")}</button>`}
@@ -158,7 +162,7 @@ function renderDesk(uid, gid) {
       : `<div class="row start pad"><button type="button" class="btn primary" data-act="send-here">${t("sendTo", { x: who })}</button></div>`}
     <section class="wall"><div class="notes">${quick.map(noteCard).join("") || `<p class="empty">${mine ? (big.length ? "" : t("clear")) : t("clearO")}</p>`}</div></section>
     <section class="desk">${big.length ? `<h3>${t("tray")}</h3><div class="tray">${big.map(docCard).join("")}</div>` : ""}</section>
-    ${mine ? `<details class="drawer"><summary><span>${t("finished")}</span><span>${done.length}</span></summary><ul class="filed">${done.map((n) => `<li><span>${esc(n.title || n.body)}</span></li>`).join("") || `<li>${t("none")}</li>`}</ul></details>` : ""}`);
+    ${mine ? `<details class="drawer"><summary><span>${t("finished")}</span><span>${done.length}</span></summary><ul class="filed">${done.map((n) => `<li><button type="button" data-open="${n.id}"><span>${esc(n.title || n.body)}</span>${statusTag(n)}</button></li>`).join("") || `<li class="nil">${t("none")}</li>`}</ul></details>` : ""}`);
 }
 function renderGroups() {
   paint(`${inviteCard()}<h1 class="section-h">${t("groups")}</h1><p class="sub">${t("grpP")}</p>
@@ -171,37 +175,40 @@ function renderGroup(g) {
   const feed = S.notes.filter((n) => n.group_id === g.id).slice(0, 12);
   paint(`<button class="back" type="button" data-act="groups">&larr; ${t("all")}</button><h1 class="section-h">${esc(g.name)}</h1>
     <p class="sub">${mem.length > 1 ? t("tapDesk") : t("alone")}</p>
-    <div class="floor">${mem.map((m) => { const n = S.notes.filter((x) => x.group_id === g.id && x.to_user === m.user_id && x.status === "open").length;
+    <div class="floor">${mem.map((m) => { const n = S.notes.filter((x) => x.group_id === g.id && x.to_user === m.user_id && isOpen(x)).length;
       return `<button type="button" class="cube" data-member="${m.user_id}"><span class="who">${esc(nameOf(m.user_id))}</span><span class="pile" aria-hidden="true">${`<span class="sheet"></span>`.repeat(Math.min(n, 9))}</span>${chip(n)}</button>`; }).join("")}</div>
     <section class="card"><button type="button" class="btn primary wide" data-act="share">${t("invite")}</button><p class="codeline">${t("orCode")} <span class="code">${esc(g.invite_code)}</span></p></section>
-    <h2 class="section-h gap">${t("recent")}</h2><div class="feed">${feed.map((n) => `<button type="button" class="feed-item" data-open="${n.id}"><span class="mini" style="background:${n.kind === "doc" ? "var(--paper)" : COLORS[n.color]}"></span><span><b>${esc(nameOf(n.from_user))} &rarr; ${esc(nameOf(n.to_user))}</b><span class="t">${esc(n.title || n.body)}</span><span class="m">${ago(n.created_at)}${n.status === "done" ? " &middot; " + t("done") : ""}</span></span></button>`).join("") || `<p class="sub flat">${t("noNotes")}</p>`}</div>
+    <h2 class="section-h gap">${t("recent")}</h2><div class="feed">${feed.map((n) => `<button type="button" class="feed-item" data-open="${n.id}"><span class="mini" style="background:${n.kind === "doc" ? "var(--paper)" : COLORS[n.color]}"></span><span><b>${esc(nameOf(n.from_user))} &rarr; ${esc(nameOf(n.to_user))}</b><span class="t">${esc(n.title || n.body)}</span><span class="m">${ago(n.created_at)}</span>${statusTag(n)}</span></button>`).join("") || `<p class="sub flat">${t("noNotes")}</p>`}</div>
     <div class="foot"><span>${t("seen")}</span><button type="button" data-act="leave">${t("leave")}</button></div>`);
 }
 
 /* ---------- one note ---------- */
 function openDetail(id) {
+  $("toast").classList.remove("show");
   const n = S.notes.find((x) => x.id === id); if (!n) return;
   const toMe = n.to_user === S.me.id, fromMe = n.from_user === S.me.id;
   $("detail-body").innerHTML = `${n.kind === "note" ? `<div class="big-note" id="paper" style="background:${COLORS[n.color]}">${quote(n)}${esc(n.body)}<span class="stamp" id="stamp">${t("doneB")}</span></div>`
     : `<div class="big-doc" id="paper"><h2>${esc(n.title)}</h2><div class="memo-body">${quote(n)}${esc(n.body)}</div><span class="stamp" id="stamp">${t("doneB")}</span></div>`}
     <p class="detail-meta">${byline(n)} &middot; ${ago(n.created_at)}${n.due ? " &middot; " + dueText(n.due) : ""}</p>
-    ${toMe && n.status === "open" ? `<button type="button" class="btn good wide" data-d="done">${t("doneB")}</button>` : ""}
-    <div class="row">${toMe || fromMe ? `<button type="button" class="btn" data-d="del">${t("del")}</button>` : ""}${toMe && !fromMe && n.group_id && S.profiles[n.from_user] ? `<button type="button" class="btn" data-d="reply">${t("reply")}</button>` : ""}<button type="button" class="btn" data-d="close">${t("close")}</button></div>`;
+    ${toMe ? `<div class="answers" role="group" aria-label="${t("ask")}">${Object.keys(STATUS).map((k) => `<button type="button" class="btn a-${k}" data-s="${k}" aria-pressed="${n.status === k}">${t(STATUS[k])}</button>`).join("")}</div>` : n.status !== "open" ? `<p>${statusTag(n)}</p>` : ""}
+    <div class="row">${toMe || fromMe ? `<button type="button" class="btn" data-d="del">${t("del")}</button>` : ""}<button type="button" class="btn" data-d="close">${t("close")}</button></div>`;
   $("detail-body").dataset.id = id; $("detail").classList.add("open"); $("detail-body").querySelector("button").focus();
 }
 const closeAll = () => { $("detail").classList.remove("open"); $("compose").classList.remove("open"); };
 $("detail-body").addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-d]"); if (!b) return;
-  const id = $("detail-body").dataset.id, n = S.notes.find((x) => x.id === id), act = b.dataset.d;
+  const b = e.target.closest("[data-d],[data-s]"); if (!b) return;
+  const id = $("detail-body").dataset.id, n = S.notes.find((x) => x.id === id), act = b.dataset.d, pick = b.dataset.s;
   if (act === "close" || !n) return closeAll();
-  if (act === "reply") { closeAll(); return openCompose({ to: n.from_user, group: n.group_id, orig: n }); }
   if (act === "del" && !armed(b)) return;
   b.disabled = true;
-  const q = act === "done" ? sb.from("notes").update({ status: "done", done_at: new Date().toISOString() }) : sb.from("notes").delete();
+  // Tapping the answer that is already chosen clears it
+  const status = pick === n.status ? "open" : pick;
+  const closed = status === "done" || status === "declined";
+  const q = pick ? sb.from("notes").update({ status, done_at: closed ? new Date().toISOString() : null }) : sb.from("notes").delete();
   const { error } = await q.eq("id", id);
   if (error) { b.disabled = false; return fail(error); }
-  if (act === "done") $("stamp").classList.add("go"); else $("paper").classList.add("crumple");
-  setTimeout(() => { closeAll(); toast(t(act === "done" ? "filed" : "deleted")); loadAll(); }, 550);
+  if (status === "done") $("stamp").classList.add("go"); else if (!pick) $("paper").classList.add("crumple");
+  setTimeout(() => { closeAll(); toast(t(!pick ? "deleted" : { open: "cleared", doing: "marked", done: "filed", declined: "passed" }[status])); loadAll(); }, pick && status !== "done" ? 150 : 550);
 });
 
 /* ---------- send a note ---------- */
@@ -214,14 +221,11 @@ function setKind(k) {
 function setColor(c) { ui.color = c; document.querySelectorAll(".sw").forEach((b) => b.setAttribute("aria-pressed", b.dataset.c === c)); }
 $("k-note").onclick = () => setKind("note"); $("k-doc").onclick = () => setKind("doc");
 $("swatches").onclick = (e) => { const b = e.target.closest(".sw"); if (b) setColor(b.dataset.c); };
-function openCompose({ to, group, orig } = {}) {
+function openCompose({ to, group } = {}) {
   $("c-to").innerHTML = S.groups.filter((g) => matesOf(g.id).length).map((g) => `<optgroup label="${esc(g.name)}">${matesOf(g.id).map((m) => `<option value="${g.id}|${m.user_id}">${esc(profile(m.user_id))}</option>`).join("")}</optgroup>`).join("") + `<option value="self|">${t("meOnly")}</option>`;
   if (to && group) $("c-to").value = `${group}|${to}`;
   $("c-text").value = $("c-title").value = $("c-due").value = "";
   setKind("note"); setColor("yellow");
-  ui.replyTo = orig ? { text: ((orig.title ? orig.title + ": " : "") + orig.body).slice(0, 400), from: orig.from_user } : null;
-  $("c-quote").hidden = !orig; $("c-quote").textContent = orig ? ui.replyTo.text : "";
-  $("compose-h").textContent = orig ? t("re", { x: nameOf(orig.from_user) }) : t("send");
   $("compose").classList.add("open"); $("c-text").focus();
 }
 $("c-cancel").onclick = closeAll;
@@ -234,7 +238,7 @@ $("compose-form").onsubmit = async (e) => {
   $("c-send").disabled = true;
   const { error } = await sb.from("notes").insert({
     to_user: self ? S.me.id : uid, from_user: S.me.id, group_id: self ? null : gid, kind: ui.kind, color: ui.color, body,
-    title: doc ? title : null, due: $("c-due").value || null, reply_to_text: ui.replyTo?.text ?? null, reply_to_from: ui.replyTo?.from ?? null,
+    title: doc ? title : null, due: $("c-due").value || null,
   });
   $("c-send").disabled = false;
   if (error) return fail(error);

@@ -37,7 +37,7 @@ create table if not exists public.notes (
   title text check (char_length(title) <= 80),
   body text not null check (char_length(body) between 1 and 1000),
   due date,
-  status text not null default 'open' check (status in ('open','done')),
+  status text not null default 'open' check (status in ('open','doing','done','declined')),
   reply_to_text text check (char_length(reply_to_text) <= 400),
   reply_to_from uuid references public.profiles on delete set null,
   source text check (char_length(source) <= 80),       
