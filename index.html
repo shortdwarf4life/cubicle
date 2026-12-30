@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cubicle</title>
+<meta name="description" content="Sticky notes on your desk, from your team.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Caveat:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#e4e7e9">
+<meta name="apple-mobile-web-app-title" content="Cubicle">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><span class="dot" aria-hidden="true"></span>Cubicle</div>
+    <button class="tag" id="signout" type="button" hidden>Sign out</button>
+  </header>
+  <main id="view"><p class="sub">Loading…</p></main>
+</div>
+
+<nav class="nav" id="nav" aria-label="Main" hidden>
+  <div class="nav-in">
+    <button class="tab" id="tab-desk" type="button">My desk</button>
+    <button class="drop-btn" id="open-compose" type="button">+ Drop a note</button>
+    <button class="tab" id="tab-groups" type="button">Groups</button>
+  </div>
+</nav>
+
+<div class="scrim" id="compose" role="dialog" aria-modal="true" aria-labelledby="compose-h">
+  <form class="sheet-panel" id="compose-form">
+    <h2 id="compose-h">Drop something on a desk</h2>
+    <div class="field">
+      <label for="c-to">Whose desk?</label>
+      <select id="c-to"></select>
+    </div>
+    <div class="field">
+      <span class="lbl">What is it?</span>
+      <div class="toggle">
+        <button type="button" id="k-note" aria-pressed="true">Sticky note</button>
+        <button type="button" id="k-doc" aria-pressed="false">Document</button>
+      </div>
+    </div>
+    <p class="hint" id="kind-hint">A sticky note is a quick ask or reminder.</p>
+    <div class="c-quote" id="c-quote" hidden></div>
+    <div class="field" id="f-title" hidden>
+      <label for="c-title">Document title</label>
+      <input type="text" id="c-title" maxlength="80" placeholder="e.g. Weekly schedule draft">
+    </div>
+    <div class="field">
+      <label for="c-text" id="c-text-l">Note</label>
+      <textarea id="c-text" maxlength="200" placeholder="Write it like you'd write on a sticky note"></textarea>
+    </div>
+    <div class="field" id="f-color">
+      <span class="lbl">Colour</span>
+      <div class="swatches" id="swatches"></div>
+    </div>
+    <div class="field" id="f-due">
+      <label for="c-due">Due date (optional)</label>
+      <input type="date" id="c-due">
+    </div>
+    <div class="row">
+      <button type="button" class="btn" id="c-cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="c-send">Stick it</button>
+    </div>
+  </form>
+</div>
+
+<div class="scrim" id="detail" role="dialog" aria-modal="true" aria-label="Note">
+  <div class="sheet-panel" id="detail-body"></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
