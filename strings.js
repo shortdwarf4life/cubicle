@@ -61,6 +61,11 @@ const T = {
   memo: ["My memo", "Mon mémo", "我的备注", "Mi apunte"], memoL: ["My private memo", "Mon mémo privé", "我的私人备注", "Mi apunte privado"],
   memoPh: ["Jot something down for yourself…", "Écrivez quelque chose pour vous…", "给自己记一点东西…", "Apunta algo para ti…"],
   memoH: ["Other people in Cubicle can't see this.", "Les autres utilisateurs de Cubicle ne voient pas ceci.", "Cubicle 里的其他人看不到这段内容。", "Las demás personas en Cubicle no pueden ver esto."], saved: ["Saved", "Enregistré", "已保存", "Guardado"],
+  install: ["Install the app", "Installer l'application", "安装应用", "Instalar la app"], installed: ["Cubicle is installed", "Cubicle est installé", "Cubicle 已安装", "Cubicle está instalada"],
+  pop: ["Keep on top", "Garder au premier plan", "窗口置顶", "Mantener visible"], alerts: ["Turn on alerts", "Activer les alertes", "开启提醒", "Activar avisos"],
+  alertsOn: ["Alerts are on while Cubicle is open", "Alertes activées quand Cubicle est ouvert", "提醒已开启(Cubicle 打开时有效)", "Avisos activados mientras Cubicle esté abierta"],
+  alertsNo: ["Alerts are off. You can allow them in your browser settings.", "Alertes désactivées. Autorisez-les dans les réglages du navigateur.", "提醒未开启。可在浏览器设置中允许。", "Avisos desactivados. Puedes permitirlos en los ajustes del navegador."],
+  newNote: ["New note from {x}", "Nouvelle note de {x}", "{x} 发来新的便利贴", "Nueva nota de {x}"],
   err: ["That didn't work. Check your internet and try again.", "Cela n'a pas fonctionné. Vérifiez votre connexion et réessayez.", "操作失败。请检查网络后重试。", "No funcionó. Revisa tu conexión e inténtalo de nuevo."],
 };
 // Full-width punctuation reads better in Chinese

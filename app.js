@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { LANGS, pickLang, text } from "./strings.js?v=4";
+import { LANGS, pickLang, text } from "./strings.js?v=5";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (id) => document.getElementById(id);
@@ -91,6 +91,7 @@ async function loadAll() {
   const error = p.error || g.error || m.error || n.error || memo.error;
   if (error) return fail(error);
   S.profiles = Object.fromEntries(p.data.map((x) => [x.id, x]));
+  announce(n.data);
   S.groups = g.data; S.members = m.data; S.notes = n.data;
   S.memos = Object.fromEntries(memo.data.map((x) => [x.note_id, x.body]));
   if (memoDraft) S.memos[memoDraft.id] = memoDraft.body;
@@ -108,7 +109,8 @@ function paint(html) {
   for (const [id, v] of kept) if ($(id)) $(id).value = v;
   if (kept.some(([id]) => id === focus)) $(focus)?.focus();
 }
-function render() {
+function render() { draw(); syncDesktop(); }
+function draw() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
   if (!S.me) return;
@@ -166,7 +168,7 @@ function renderDesk(uid, gid) {
       : `<div class="row start pad"><button type="button" class="btn primary" data-act="send-here">${t("sendTo", { x: who })}</button></div>`}
     <section class="wall"><div class="notes">${quick.map(noteCard).join("") || `<p class="empty">${mine ? (big.length ? "" : t("clear")) : t("clearO")}</p>`}</div></section>
     <section class="desk">${big.length ? `<h3>${t("tray")}</h3><div class="tray">${big.map(docCard).join("")}</div>` : ""}</section>
-    ${mine ? `<details class="drawer"><summary><span>${t("finished")}</span><span>${done.length}</span></summary><ul class="filed">${done.map((n) => `<li><button type="button" data-open="${n.id}"><span>${esc(n.title || n.body)}</span>${statusTag(n)}</button></li>`).join("") || `<li class="nil">${t("none")}</li>`}</ul></details>` : ""}`);
+    ${mine ? `<details class="drawer"><summary><span>${t("finished")}</span><span>${done.length}</span></summary><ul class="filed">${done.map((n) => `<li><button type="button" data-open="${n.id}"><span>${esc(n.title || n.body)}</span>${statusTag(n)}</button></li>`).join("") || `<li class="nil">${t("none")}</li>`}</ul></details>${extras()}` : ""}`);
 }
 function renderGroups() {
   paint(`${inviteCard()}<h1 class="section-h">${t("groups")}</h1><p class="sub">${t("grpP")}</p>
@@ -204,6 +206,73 @@ async function saveMemo() {
   if ($("memo-state") && $("detail-body").dataset.id === d.id && !memoDraft) $("memo-state").textContent = t("saved");
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveMemo(); });
+
+/* ---------- desktop app: install, alerts, and a small window that stays on top ---------- */
+let installer = null, pip = null, seen = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installer = e; if (S.me) render(); });
+addEventListener("appinstalled", () => { installer = null; toast(t("installed")); if (S.me) render(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch((e) => console.error("Cubicle:", e));
+const canPop = "documentPictureInPicture" in window;
+const canAlert = "Notification" in window && "serviceWorker" in navigator;
+
+function extras() {
+  const b = [
+    installer && ["install", "install"],
+    canPop && !pip && ["pop", "pop"],
+    canAlert && Notification.permission === "default" && ["alerts", "alerts"],
+  ].filter(Boolean);
+  return b.length ? `<div class="extras">${b.map(([act, k]) => `<button type="button" class="btn" data-act="${act}">${t(k)}</button>`).join("")}</div>` : "";
+}
+const myOpen = () => S.notes.filter((n) => n.to_user === S.me?.id && isOpen(n)).sort(byDue);
+
+// Tell the person about notes from teammates that were not there last time
+function announce(notes) {
+  const mine = notes.filter((n) => n.to_user === S.me.id && n.from_user !== S.me.id);
+  const fresh = seen ? mine.filter((n) => !seen.has(n.id) && n.status === "open") : [];
+  seen = new Set([...(seen || []), ...mine.map((n) => n.id)]);
+  if (!fresh.length || !canAlert || Notification.permission !== "granted" || document.hasFocus()) return;
+  navigator.serviceWorker.ready.then((r) => fresh.slice(0, 3).forEach((n) => r.showNotification(t("newNote", { x: profile(n.from_user) }), { body: n.title || n.body, icon: "icon-192.png", tag: n.id }))).catch(() => {});
+}
+function syncDesktop() {
+  if (!S.me) return;
+  const n = myOpen().length;
+  document.title = n ? `(${n}) Cubicle` : "Cubicle";
+  (n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch(() => {});
+  drawPip();
+}
+async function popOut() {
+  try { pip = await window.documentPictureInPicture.requestWindow({ width: 320, height: 420 }); } catch (e) { return fail(e); }
+  const d = pip.document;
+  document.querySelectorAll('link[rel="stylesheet"]').forEach((l) => { const c = d.createElement("link"); c.rel = "stylesheet"; c.href = l.href; d.head.append(c); });
+  d.body.className = "mini-win";
+  d.body.innerHTML = `<form class="inline" id="p-form"><input type="text" id="p-text" maxlength="200"><button class="btn primary" type="submit"></button></form><div id="p-list"></div><p id="p-msg" role="status"></p>`;
+  const say = (m) => { d.getElementById("p-msg").textContent = m; };
+  d.getElementById("p-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const i = d.getElementById("p-text"), body = i.value.trim(); if (!body) return;
+    const { error } = await sb.from("notes").insert({ to_user: S.me.id, from_user: S.me.id, body, color: "yellow" });
+    say(error ? t("err") : ""); if (!error) { i.value = ""; loadAll(); }
+  });
+  d.getElementById("p-list").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-s]"); if (!b) return;
+    const n = S.notes.find((x) => x.id === b.dataset.id); if (!n) return;
+    const status = b.dataset.s === n.status ? "open" : b.dataset.s;
+    b.disabled = true;
+    const { error } = await sb.from("notes").update({ status, done_at: status === "done" || status === "declined" ? new Date().toISOString() : null }).eq("id", n.id);
+    b.disabled = false; say(error ? t("err") : ""); if (!error) loadAll();
+  });
+  pip.addEventListener("pagehide", () => { pip = null; render(); });
+  render();
+}
+function drawPip() {
+  if (!pip) return;
+  const d = pip.document, open = myOpen();
+  d.documentElement.lang = lang; d.title = "Cubicle";
+  d.getElementById("p-text").placeholder = t("addPh"); d.getElementById("p-text").setAttribute("aria-label", t("addPh"));
+  d.querySelector("#p-form button").textContent = t("add");
+  d.getElementById("p-list").innerHTML = open.map((n) => `<article style="background:${n.kind === "doc" ? "var(--paper)" : COLORS[n.color]}"><b>${esc(n.title || n.body)}</b><small>${byline(n)}${n.due ? " &middot; " + dueText(n.due) : ""}</small>${memoLine(n)}
+    <div class="answers">${Object.keys(STATUS).map((k) => `<button type="button" class="btn a-${k}" data-id="${n.id}" data-s="${k}" aria-pressed="${n.status === k}">${t(STATUS[k])}</button>`).join("")}</div></article>`).join("") || `<p class="sub">${t("clear")}</p>`;
+}
 
 /* ---------- one note ---------- */
 function openDetail(id) {
@@ -305,6 +374,9 @@ view.addEventListener("click", async (e) => {
     groups: () => go("groups"),
     "back-group": () => openGroup(ui.groupId),
     "send-here": () => openCompose({ to: ui.memberId, group: ui.groupId }),
+    install: async () => { const p = installer; installer = null; await p?.prompt(); render(); },
+    pop: popOut,
+    alerts: async () => { const ok = (await Notification.requestPermission()) === "granted"; toast(t(ok ? "alertsOn" : "alertsNo")); render(); },
     share: () => shareInvite(groupOf(ui.groupId)),
     leave: async () => {
       if (!armed(el)) return;
@@ -318,7 +390,7 @@ view.addEventListener("click", async (e) => {
 $("tab-desk").onclick = () => go("desk");
 $("tab-groups").onclick = openGroups;
 $("open-compose").onclick = () => openCompose(ui.view === "member" ? { to: ui.memberId, group: ui.groupId } : {});
-$("signout").onclick = async () => { await saveMemo(); await sb.auth.signOut(); location.reload(); };
+$("signout").onclick = async () => { await saveMemo(); pip?.close(); navigator.clearAppBadge?.().catch(() => {}); await sb.auth.signOut(); location.reload(); };
 for (const id of ["compose", "detail"]) $(id).addEventListener("click", (e) => { if (e.target === $(id)) closeAll(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
 $("lang").innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");

@@ -128,3 +128,9 @@ html:lang(zh) .note,html:lang(zh) .big-note{font-size:19px;font-family:"Kaiti SC
 .sheet-panel{overflow-x:hidden}
 .memo-box{border-top:1px solid var(--line);padding-top:12px}.memo-box textarea{min-height:74px;background:#fffdf0}.memo-box small{font-size:13px;color:var(--muted)}#memo-state{color:var(--ok);margin-left:6px}
 .memo{display:block;font:500 12px/1.35 var(--body);color:#1d272d;border-top:1px dashed #0006;margin-top:8px;padding-top:5px;overflow:hidden;max-height:58px;overflow-wrap:anywhere}.doc .memo{grid-column:1/-1}
+
+/* ---- desktop app ---- */
+.extras{display:flex;flex-wrap:wrap;gap:10px;margin:16px 16px 0}.extras .btn{flex:1 1 150px}
+.mini-win{height:auto;padding:10px;background:var(--office)}.mini-win .inline{margin-bottom:10px;position:sticky;top:0;z-index:2}
+.mini-win article{padding:10px;margin-bottom:10px;box-shadow:0 3px 6px #0003;color:#1d272d}.mini-win article b{display:block;overflow-wrap:anywhere}.mini-win article small{font-size:12px}
+.mini-win .answers{gap:5px;margin:8px 0 0}.mini-win .answers .btn{min-height:34px;padding:3px 4px;font-size:12px;border-width:2px;border-radius:6px}.mini-win .sub{margin:14px 4px}#p-msg{color:var(--bad);font-size:13px;margin:4px}
