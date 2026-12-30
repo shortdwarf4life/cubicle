@@ -75,6 +75,9 @@ const T = {
   howIos: ["Tap Share, then Add to Home Screen.", "Touchez Partager, puis Sur l'écran d'accueil.", "点“分享”,再选“添加到主屏幕”。", "Toca Compartir y luego Añadir a pantalla de inicio."],
   howAndroid: ["Tap the three dots, then Add to Home screen.", "Touchez les trois points, puis Ajouter à l'écran d'accueil.", "点三个点,再选“添加到主屏幕”。", "Toca los tres puntos y luego Añadir a pantalla de inicio."],
   howOther: ["Open this page in Chrome or Edge to install it.", "Ouvrez cette page dans Chrome ou Edge pour l'installer.", "请用 Chrome 或 Edge 打开此页面进行安装。", "Abre esta página en Chrome o Edge para instalarla."],
+  edit: ["Edit", "Modifier", "编辑", "Editar"], editH: ["Edit note", "Modifier la note", "编辑便利贴", "Editar nota"], save: ["Save", "Enregistrer", "保存", "Guardar"], edited: ["Edited", "Modifiée", "已编辑", "Editada"],
+  changed: ["Note updated", "Note mise à jour", "便利贴已更新", "Nota actualizada"], tooLate: ["This note is finished, so it can't be changed.", "Cette note est terminée, on ne peut plus la modifier.", "这张便利贴已处理完,不能再修改。", "Esta nota ya está cerrada y no se puede cambiar."],
+  chgNote: ["{x} changed a note", "{x} a modifié une note", "{x} 修改了便利贴", "{x} cambió una nota"],
   err: ["That didn't work. Check your internet and try again.", "Cela n'a pas fonctionné. Vérifiez votre connexion et réessayez.", "操作失败。请检查网络后重试。", "No funcionó. Revisa tu conexión e inténtalo de nuevo."],
 };
 // Full-width punctuation reads better in Chinese

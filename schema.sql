@@ -215,3 +215,21 @@ drop policy if exists "delete your memos" on public.note_memos;
 create policy "delete your memos" on public.note_memos for delete using (user_id = auth.uid());
 revoke all on public.note_memos from anon, authenticated;
 grant select, insert, update, delete on public.note_memos to authenticated;
+
+-- ---------- Editing: only the sender can change the words, urgency and due date, until the note is finished ----------
+alter table public.notes add column if not exists edited_at timestamptz;
+create or replace function public.edit_note(p_id uuid, p_body text, p_title text, p_color text, p_due date)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  update public.notes n set
+    body = trim(p_body),
+    title = case when n.kind = 'doc' then coalesce(nullif(trim(p_title), ''), n.title) end,
+    color = p_color, due = p_due, edited_at = now()
+  where n.id = p_id and n.from_user = auth.uid() and n.status in ('open','doing')
+    and (n.group_id is null or public.is_member(n.group_id, auth.uid()));
+  if not found then raise exception 'Cannot edit this note'; end if;
+end $$;
+revoke execute on function public.edit_note(uuid, text, text, text, date) from public, anon, authenticated;
+grant execute on function public.edit_note(uuid, text, text, text, date) to authenticated;
+revoke update on public.notes from authenticated;
+grant update (status, done_at) on public.notes to authenticated;
