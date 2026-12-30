@@ -67,6 +67,14 @@ const T = {
   alertsNo: ["Alerts are off. You can allow them in your browser settings.", "Alertes désactivées. Autorisez-les dans les réglages du navigateur.", "提醒未开启。可在浏览器设置中允许。", "Avisos desactivados. Puedes permitirlos en los ajustes del navegador."],
   newNote: ["New note from {x}", "Nouvelle note de {x}", "{x} 发来新的便利贴", "Nueva nota de {x}"],
   shrink: ["Small window", "Petite fenêtre", "小窗口", "Ventana pequeña"],
+  haveH: ["Already installed it?", "Déjà installé ?", "已经安装了?", "¿Ya la instalaste?"], haveP: ["Search for Cubicle in the Start menu on Windows, or in Applications on a Mac.", "Cherchez Cubicle dans le menu Démarrer de Windows ou dans Applications sur Mac.", "在 Windows 开始菜单或 Mac 的“应用程序”中搜索 Cubicle。", "Busca Cubicle en el menú Inicio de Windows o en Aplicaciones en Mac."],
+  newH: ["Installing for the first time?", "Première installation ?", "第一次安装?", "¿Es la primera vez?"],
+  howChrome: ["Press the three dots at the top right of Chrome, then Cast, save and share, then Install page as app.", "Cliquez sur les trois points en haut à droite de Chrome, puis Caster, enregistrer et partager, puis Installer la page en tant qu'application.", "点击 Chrome 右上角的三个点,再选“投射、保存和分享”,然后选“将网页作为应用安装”。", "Pulsa los tres puntos arriba a la derecha en Chrome, luego Enviar, guardar y compartir, y después Instalar página como aplicación."],
+  howEdge: ["Press the three dots at the top right of Edge, then Apps, then Install this site as an app.", "Cliquez sur les trois points en haut à droite d'Edge, puis Applications, puis Installer ce site en tant qu'application.", "点击 Edge 右上角的三个点,再选“应用”,然后选“将此站点作为应用安装”。", "Pulsa los tres puntos arriba a la derecha en Edge, luego Aplicaciones y después Instalar este sitio como aplicación."],
+  howSafari: ["In the Safari menu bar, press File, then Add to Dock.", "Dans la barre de menus de Safari, cliquez sur Fichier, puis Ajouter au Dock.", "在 Safari 菜单栏点“文件”,再选“添加到程序坞”。", "En la barra de menús de Safari, pulsa Archivo y luego Añadir al Dock."],
+  howIos: ["Tap Share, then Add to Home Screen.", "Touchez Partager, puis Sur l'écran d'accueil.", "点“分享”,再选“添加到主屏幕”。", "Toca Compartir y luego Añadir a pantalla de inicio."],
+  howAndroid: ["Tap the three dots, then Add to Home screen.", "Touchez les trois points, puis Ajouter à l'écran d'accueil.", "点三个点,再选“添加到主屏幕”。", "Toca los tres puntos y luego Añadir a pantalla de inicio."],
+  howOther: ["Open this page in Chrome or Edge to install it.", "Ouvrez cette page dans Chrome ou Edge pour l'installer.", "请用 Chrome 或 Edge 打开此页面进行安装。", "Abre esta página en Chrome o Edge para instalarla."],
   err: ["That didn't work. Check your internet and try again.", "Cela n'a pas fonctionné. Vérifiez votre connexion et réessayez.", "操作失败。请检查网络后重试。", "No funcionó. Revisa tu conexión e inténtalo de nuevo."],
 };
 // Full-width punctuation reads better in Chinese

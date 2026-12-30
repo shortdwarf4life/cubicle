@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { LANGS, pickLang, text } from "./strings.js?v=6";
+import { LANGS, pickLang, text } from "./strings.js?v=7";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (id) => document.getElementById(id);
@@ -168,7 +168,7 @@ function renderDesk(uid, gid) {
       : `<div class="row start pad"><button type="button" class="btn primary" data-act="send-here">${t("sendTo", { x: who })}</button></div>`}
     <section class="wall"><div class="notes">${quick.map(noteCard).join("") || `<p class="empty">${mine ? (big.length ? "" : t("clear")) : t("clearO")}</p>`}</div></section>
     <section class="desk">${big.length ? `<h3>${t("tray")}</h3><div class="tray">${big.map(docCard).join("")}</div>` : ""}</section>
-    ${mine ? `<details class="drawer"><summary><span>${t("finished")}</span><span>${done.length}</span></summary><ul class="filed">${done.map((n) => `<li><button type="button" data-open="${n.id}"><span>${esc(n.title || n.body)}</span>${statusTag(n)}</button></li>`).join("") || `<li class="nil">${t("none")}</li>`}</ul></details>${extras()}` : ""}`);
+    ${mine ? `<details class="drawer"><summary><span>${t("finished")}</span><span>${done.length}</span></summary><ul class="filed">${done.map((n) => `<li><button type="button" data-open="${n.id}"><span>${esc(n.title || n.body)}</span>${statusTag(n)}</button></li>`).join("") || `<li class="nil">${t("none")}</li>`}</ul></details>` : ""}`);
 }
 function renderGroups() {
   paint(`${inviteCard()}<h1 class="section-h">${t("groups")}</h1><p class="sub">${t("grpP")}</p>
@@ -208,9 +208,19 @@ async function saveMemo() {
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveMemo(); });
 
 /* ---------- desktop app: install, alerts, and a small window that stays on top ---------- */
-let installer = null, pip = null, seen = null;
-addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installer = e; if (S.me) render(); });
-addEventListener("appinstalled", () => { installer = null; toast(t("installed")); if (S.me) render(); });
+let pip = null, seen = null;
+addEventListener("appinstalled", () => { window.cubicleInstall = null; toast(t("installed")); });
+// Use the browser's own install box when it offers one, otherwise show the steps
+async function install() {
+  const offer = window.cubicleInstall;
+  if (offer) { window.cubicleInstall = null; await offer.prompt(); return; }
+  const ua = navigator.userAgent, touch = navigator.maxTouchPoints > 1;
+  const how = /iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && touch) ? "howIos" : /Android/.test(ua) ? "howAndroid" : /Edg\//.test(ua) ? "howEdge"
+    : /Chrome\//.test(ua) ? "howChrome" : /Safari\//.test(ua) && /Macintosh/.test(ua) ? "howSafari" : "howOther";
+  $("detail-body").dataset.id = "";
+  $("detail-body").innerHTML = `<h2>${t("install")}</h2><p><b>${t("haveH")}</b><br>${t("haveP")}</p><p><b>${t("newH")}</b><br>${t(how)}</p><div class="row"><button type="button" class="btn" data-d="close">${t("close")}</button></div>`;
+  $("detail").classList.add("open"); $("detail-body").querySelector("button").focus();
+}
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch((e) => console.error("Cubicle:", e));
 const canPop = "documentPictureInPicture" in window;
 const canAlert = "Notification" in window && "serviceWorker" in navigator;
@@ -228,14 +238,13 @@ fitWindow(false);
 
 const actions = () => {
   const b = [
-    installer && ["install", "install"],
+    !matchMedia("(display-mode: standalone)").matches && !navigator.standalone && ["install", "install"],
     canPop && !pip && ["pop", "pop"],
     inApp && ["shrink", "shrink"],
     canAlert && Notification.permission === "default" && ["alerts", "alerts"],
   ].filter(Boolean);
   return b.map(([act, k]) => `<button type="button" class="btn" data-act="${act}">${t(k)}</button>`).join("");
 };
-const extras = () => (inApp || !actions() ? "" : `<div class="extras">${actions()}</div>`);
 const myOpen = () => S.notes.filter((n) => n.to_user === S.me?.id && isOpen(n)).sort(byDue);
 
 // Tell the person about notes from teammates that were not there last time
@@ -249,7 +258,7 @@ function announce(notes) {
 function syncDesktop() {
   if (!S.me) return;
   const n = myOpen().length;
-  $("menu-acts").innerHTML = inApp ? actions() : "";
+  $("menu-acts").innerHTML = actions();
   document.title = n ? `(${n}) Cubicle` : "Cubicle";
   (n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch(() => {});
   drawPip();
@@ -388,7 +397,7 @@ const onClick = async (e) => {
     groups: () => go("groups"),
     "back-group": () => openGroup(ui.groupId),
     "send-here": () => openCompose({ to: ui.memberId, group: ui.groupId }),
-    install: async () => { const p = installer; installer = null; await p?.prompt(); render(); },
+    install,
     pop: popOut,
     shrink: () => fitWindow(true),
     alerts: async () => { const ok = (await Notification.requestPermission()) === "granted"; toast(t(ok ? "alertsOn" : "alertsNo")); render(); },
