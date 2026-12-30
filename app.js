@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { LANGS, pickLang, text } from "./strings.js?v=5";
+import { LANGS, pickLang, text } from "./strings.js?v=6";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (id) => document.getElementById(id);
@@ -215,14 +215,27 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 const canPop = "documentPictureInPicture" in window;
 const canAlert = "Notification" in window && "serviceWorker" in navigator;
 
-function extras() {
+// In its own window the app starts small, like a widget, and can be shrunk again from the menu
+const inApp = matchMedia("(display-mode: standalone)").matches && matchMedia("(pointer: fine)").matches;
+document.documentElement.classList.toggle("app-win", inApp);
+if (inApp) document.querySelector('meta[name="theme-color"]').content = "#50616b";
+function fitWindow(again) {
+  if (!inApp || (!again && store.get("cubicle-sized"))) return;
+  store.set("cubicle-sized", "1");
+  try { window.resizeTo(360, 520); } catch (e) { console.error("Cubicle:", e); }
+}
+fitWindow(false);
+
+const actions = () => {
   const b = [
     installer && ["install", "install"],
     canPop && !pip && ["pop", "pop"],
+    inApp && ["shrink", "shrink"],
     canAlert && Notification.permission === "default" && ["alerts", "alerts"],
   ].filter(Boolean);
-  return b.length ? `<div class="extras">${b.map(([act, k]) => `<button type="button" class="btn" data-act="${act}">${t(k)}</button>`).join("")}</div>` : "";
-}
+  return b.map(([act, k]) => `<button type="button" class="btn" data-act="${act}">${t(k)}</button>`).join("");
+};
+const extras = () => (inApp || !actions() ? "" : `<div class="extras">${actions()}</div>`);
 const myOpen = () => S.notes.filter((n) => n.to_user === S.me?.id && isOpen(n)).sort(byDue);
 
 // Tell the person about notes from teammates that were not there last time
@@ -236,6 +249,7 @@ function announce(notes) {
 function syncDesktop() {
   if (!S.me) return;
   const n = myOpen().length;
+  $("menu-acts").innerHTML = inApp ? actions() : "";
   document.title = n ? `(${n}) Cubicle` : "Cubicle";
   (n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch(() => {});
   drawPip();
@@ -358,7 +372,7 @@ view.addEventListener("submit", async (e) => {
     } else if (e.target.id === "join-group") await joinGroup(v.toUpperCase());
   } finally { btn.disabled = false; }
 });
-view.addEventListener("click", async (e) => {
+const onClick = async (e) => {
   const el = e.target.closest("[data-open],[data-group],[data-member],[data-act]"); if (!el) return;
   const d = el.dataset;
   if (d.open) return openDetail(d.open);
@@ -376,6 +390,7 @@ view.addEventListener("click", async (e) => {
     "send-here": () => openCompose({ to: ui.memberId, group: ui.groupId }),
     install: async () => { const p = installer; installer = null; await p?.prompt(); render(); },
     pop: popOut,
+    shrink: () => fitWindow(true),
     alerts: async () => { const ok = (await Notification.requestPermission()) === "granted"; toast(t(ok ? "alertsOn" : "alertsNo")); render(); },
     share: () => shareInvite(groupOf(ui.groupId)),
     leave: async () => {
@@ -385,14 +400,18 @@ view.addEventListener("click", async (e) => {
       toast(t("left")); ui.view = "groups"; loadAll();
     },
   };
+  $("menu").open = false;
   acts[d.act]?.();
-});
+};
+view.addEventListener("click", onClick);
+$("menu-acts").addEventListener("click", onClick);
+document.addEventListener("click", (e) => { if (!$("menu").contains(e.target)) $("menu").open = false; });
 $("tab-desk").onclick = () => go("desk");
 $("tab-groups").onclick = openGroups;
 $("open-compose").onclick = () => openCompose(ui.view === "member" ? { to: ui.memberId, group: ui.groupId } : {});
 $("signout").onclick = async () => { await saveMemo(); pip?.close(); navigator.clearAppBadge?.().catch(() => {}); await sb.auth.signOut(); location.reload(); };
 for (const id of ["compose", "detail"]) $(id).addEventListener("click", (e) => { if (e.target === $(id)) closeAll(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeAll(); $("menu").open = false; } });
 $("lang").innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
 $("lang").value = lang;
 $("lang").onchange = () => { lang = $("lang").value; store.set("cubicle-lang", lang); render(); if (!S.me) renderSignedOut(); };

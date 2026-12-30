@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Caveat:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -19,7 +19,11 @@
 <div class="app">
   <header class="top">
     <div class="brand"><span class="dot" aria-hidden="true"></span>Cubicle</div>
-    <div class="tools"><select id="lang" aria-label="Language"></select><button class="tag" id="signout" type="button" data-t="signout" hidden>Sign out</button></div>
+    <details id="menu"><summary aria-label="Menu"><span></span><span></span><span></span></summary><div class="menu-box">
+      <div id="menu-acts"></div>
+      <select id="lang" aria-label="Language"></select>
+      <button class="btn" id="signout" type="button" data-t="signout" hidden>Sign out</button>
+    </div></details>
   </header>
   <main id="view"><p class="sub" data-t="loading">Loading…</p></main>
 </div>
@@ -45,6 +49,6 @@
 </div>
 <div class="scrim" id="detail" role="dialog" aria-modal="true" aria-label="Note"><div class="sheet-panel" id="detail-body"></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>

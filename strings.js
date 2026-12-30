@@ -66,6 +66,7 @@ const T = {
   alertsOn: ["Alerts are on while Cubicle is open", "Alertes activées quand Cubicle est ouvert", "提醒已开启(Cubicle 打开时有效)", "Avisos activados mientras Cubicle esté abierta"],
   alertsNo: ["Alerts are off. You can allow them in your browser settings.", "Alertes désactivées. Autorisez-les dans les réglages du navigateur.", "提醒未开启。可在浏览器设置中允许。", "Avisos desactivados. Puedes permitirlos en los ajustes del navegador."],
   newNote: ["New note from {x}", "Nouvelle note de {x}", "{x} 发来新的便利贴", "Nueva nota de {x}"],
+  shrink: ["Small window", "Petite fenêtre", "小窗口", "Ventana pequeña"],
   err: ["That didn't work. Check your internet and try again.", "Cela n'a pas fonctionné. Vérifiez votre connexion et réessayez.", "操作失败。请检查网络后重试。", "No funcionó. Revisa tu conexión e inténtalo de nuevo."],
 };
 // Full-width punctuation reads better in Chinese

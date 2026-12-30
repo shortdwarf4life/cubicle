@@ -134,3 +134,38 @@ html:lang(zh) .note,html:lang(zh) .big-note{font-size:19px;font-family:"Kaiti SC
 .mini-win{height:auto;padding:10px;background:var(--office)}.mini-win .inline{margin-bottom:10px;position:sticky;top:0;z-index:2}
 .mini-win article{padding:10px;margin-bottom:10px;box-shadow:0 3px 6px #0003;color:#1d272d}.mini-win article b{display:block;overflow-wrap:anywhere}.mini-win article small{font-size:12px}
 .mini-win .answers{gap:5px;margin:8px 0 0}.mini-win .answers .btn{min-height:34px;padding:3px 4px;font-size:12px;border-width:2px;border-radius:6px}.mini-win .sub{margin:14px 4px}#p-msg{color:var(--bad);font-size:13px;margin:4px}
+
+/* ---- menu ---- */
+#menu{position:relative}#menu summary{list-style:none;cursor:pointer;width:44px;height:44px;border-radius:50%;display:grid;place-content:center;gap:4px}#menu summary::-webkit-details-marker{display:none}
+#menu summary span{width:19px;height:2px;background:currentColor;border-radius:2px}#menu summary:hover,#menu[open] summary{background:#0000001a}#menu summary:focus-visible{outline:3px solid var(--memo)}
+.menu-box{position:absolute;right:0;top:46px;z-index:8;width:210px;padding:10px;background:#fff;color:var(--ink);border-radius:10px;box-shadow:0 10px 30px #0005;display:grid;gap:8px}
+.menu-box .btn{width:100%}#menu-acts{display:grid;gap:8px}#menu-acts:empty{display:none}.menu-box select{font-size:15px}
+.note .st{display:table}.top{flex-wrap:nowrap}
+
+/* ---- installed desktop app: the whole window is the cubicle wall ---- */
+.app-win body{background:repeating-linear-gradient(45deg,#ffffff0b 0 2px,#0000 2px 5px),repeating-linear-gradient(-45deg,#0000000f 0 2px,#0000 2px 5px),var(--wall)}
+.app-win .app{max-width:none;padding-bottom:52px}.app-win main{flex:1;display:flex;flex-direction:column}
+.app-win .top{position:absolute;right:6px;top:6px;padding:0;z-index:6;color:#fff}.app-win .brand{display:none}
+.app-win .plate{order:-2;margin:0;padding:11px 58px 9px 14px;justify-content:flex-start;gap:10px}.app-win h1.nameplate{font-size:15px;padding:5px 11px}
+.app-win .quick{order:-1;margin:0 14px 12px}.app-win .card{margin:0 14px 12px}.app-win .pad{margin:0 14px 12px}
+.app-win .wall{flex:1;margin:0;padding:12px 14px;border:0;background:none;min-height:0}.app-win .notes{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:18px 14px}
+.app-win .wall .note{max-width:230px}.app-win .empty{padding:4px 0}
+.app-win .desk{margin:0;border-radius:0;box-shadow:none;padding:0;min-height:0;background:none}.app-win .desk h3{color:#fff;margin:4px 14px 8px}.app-win .tray{background:none;padding:0 14px 10px}
+.app-win .drawer{margin:0 14px 12px}.app-win .drawer summary{background:#0000002e;border-color:#ffffff40;color:#fff}
+.app-win .section-h{color:#fff;margin:12px 60px 4px 14px}.app-win .back+.section-h{margin-top:0}.app-win .sub,.app-win .foot,.app-win .foot button{color:#e6ecef}.app-win .foot .danger{color:#ffd0d0}.app-win .sub,.app-win .foot{margin-inline:14px}.app-win .back{color:#fff;padding:6px 14px}
+.app-win .floor,.app-win .feed,.app-win .list{margin-inline:14px}.app-win .hero{border:0;background:none;margin:0;padding:18px 14px}
+.app-win .nav{padding:5px 8px}.app-win .tab,.app-win .drop-btn{min-height:40px;padding:6px 12px;font-size:14px}.app-win .nav-in{max-width:520px}
+.app-win .toast{bottom:62px}
+@media(max-width:480px){
+  .app-win .btn,.app-win input,.app-win select{min-height:36px;padding:6px 10px;font-size:14px}
+  .app-win .notes{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:16px 10px}
+  .app-win .wall .note{min-height:96px;padding:17px 10px 8px;font-size:18px}.app-win .wall .note::before{width:42px;height:14px;top:-7px;margin-left:-21px}
+  .app-win .card{padding:10px 12px}.app-win .card h3{font-size:15px}.app-win .card p{font-size:13px}.app-win .welcome li{min-height:40px;font-size:13.5px}
+  .app-win .pile{height:34px;overflow:hidden}.app-win .cube{padding:9px;gap:7px}.app-win .floor{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
+  .app-win .sheet-panel{padding:12px;max-height:100%;border-radius:12px 12px 0 0}.app-win .big-note{min-height:90px;font-size:22px;padding:20px 14px 12px;margin-bottom:10px}
+  .app-win .answers{gap:6px;margin-bottom:8px}.app-win .answers .btn{min-height:40px;font-size:13px;padding:4px}.app-win .memo-box{padding-top:8px;margin-bottom:8px}.app-win .memo-box textarea{min-height:52px;font-size:14px}
+}
+@media(max-width:300px){.app-win .nameplate{display:none}.app-win .tab,.app-win .drop-btn{font-size:12.5px;padding:4px 6px}.app-win .nav-in{gap:4px}}
+@media(max-height:380px){.app-win .drawer,.app-win .welcome,.app-win .extras{display:none}.app-win .plate{padding-top:7px}}
+.app-win .floor+.card{margin-top:14px}
+.mini-win{background:var(--wall)}.mini-win .inline{background:var(--wall);margin:-10px -10px 4px;padding:10px;gap:6px}.mini-win input,.mini-win .inline .btn{min-height:34px;padding:5px 10px;font-size:14px}.mini-win article{border-radius:2px}.mini-win article b{font-size:14.5px}.mini-win .sub{color:#fff}#p-msg{color:#ffd0d0}
