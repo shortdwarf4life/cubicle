@@ -78,6 +78,7 @@ const T = {
   edit: ["Edit", "Modifier", "编辑", "Editar"], editH: ["Edit note", "Modifier la note", "编辑便利贴", "Editar nota"], save: ["Save", "Enregistrer", "保存", "Guardar"], edited: ["Edited", "Modifiée", "已编辑", "Editada"],
   changed: ["Note updated", "Note mise à jour", "便利贴已更新", "Nota actualizada"], tooLate: ["This note is finished, so it can't be changed.", "Cette note est terminée, on ne peut plus la modifier.", "这张便利贴已处理完,不能再修改。", "Esta nota ya está cerrada y no se puede cambiar."],
   chgNote: ["{x} changed a note", "{x} a modifié une note", "{x} 修改了便利贴", "{x} cambió una nota"],
+  myG: ["My groups", "Mes groupes", "我的群组", "Mis grupos"], mkjn: ["Make or join a group", "Créer ou rejoindre", "创建或加入群组", "Crear o unirse"],
   err: ["That didn't work. Check your internet and try again.", "Cela n'a pas fonctionné. Vérifiez votre connexion et réessayez.", "操作失败。请检查网络后重试。", "No funcionó. Revisa tu conexión e inténtalo de nuevo."],
 };
 // Full-width punctuation reads better in Chinese

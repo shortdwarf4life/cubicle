@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { LANGS, pickLang, text } from "./strings.js?v=9";
+import { LANGS, pickLang, text } from "./strings.js?v=10";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (id) => document.getElementById(id);
@@ -122,11 +122,11 @@ function draw() {
   document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
   if (!S.me) return;
   $("tab-desk").setAttribute("aria-current", ui.view === "desk" ? "page" : "false");
-  $("tab-groups").setAttribute("aria-current", ui.view !== "desk" ? "page" : "false");
   if (ui.view === "group" && groupOf(ui.groupId)) return renderGroup(groupOf(ui.groupId));
   if (ui.view === "member" && groupOf(ui.groupId)) return renderDesk(ui.memberId, ui.groupId);
   if (ui.view === "desk") return renderDesk(S.me.id, null);
-  ui.view = "groups"; renderGroups();
+  if (ui.view === "groups") return renderGroups();
+  ui.view = "desk"; renderDesk(S.me.id, null);
 }
 function go(v, groupId = null, memberId = null) { Object.assign(ui, { view: v, groupId, memberId }); render(); window.scrollTo(0, 0); }
 const openGroup = (id) => go("group", id);
@@ -162,6 +162,14 @@ const docCard = (n) => `<button type="button" class="doc" data-open="${n.id}" st
 // Most urgent first. Inside each urgency, freshly edited notes come first, then the nearest due date
 const byDue = (a, b) => rank(a) - rank(b) || new Date(b.edited_at || 0) - new Date(a.edited_at || 0) || (a.due || "9999").localeCompare(b.due || "9999") || new Date(b.created_at) - new Date(a.created_at);
 
+// The groups you are in, shown on your desk so each one is a single tap away
+function groupRow() {
+  const tiles = S.groups.map((g) => {
+    const n = S.notes.filter((x) => x.group_id === g.id && x.to_user === S.me.id && isOpen(x)).length;
+    return `<button type="button" class="g-tile" data-group="${g.id}"><b>${esc(g.name)}</b><span>${t("people", { n: membersOf(g.id).length })}</span>${n ? `<em aria-label="${t("toDo", { n })}">${n}</em>` : ""}</button>`;
+  }).join("");
+  return `<section class="my-groups" aria-label="${t("myG")}"><h2>${t("myG")}</h2><div class="g-row">${tiles}<button type="button" class="g-tile g-new" data-act="groups"><b>+</b><span>${t("mkjn")}</span></button></div></section>`;
+}
 function renderDesk(uid, gid) {
   const mine = uid === S.me.id;
   const notes = S.notes.filter((n) => n.to_user === uid && (!gid || n.group_id === gid));
@@ -172,22 +180,21 @@ function renderDesk(uid, gid) {
   const who = esc(profile(uid));
   paint(`${mine ? inviteCard() + welcome() : `<button class="back" type="button" data-act="back-group">&larr; ${t("back")}</button>`}
     <div class="plate"><h1 class="nameplate">${mine ? t("desk") : t("deskOf", { x: who })}</h1><div class="load">${chip(open.length)}${late ? `<span class="chip buried"><i></i>${t("overdue", { n: late })}</span>` : ""}</div></div>
-    ${mine ? `<form class="inline quick" id="quick"><input type="text" id="q-text" maxlength="200" placeholder="${t("addPh")}" aria-label="${t("addPh")}"><button class="btn primary" type="submit">${t("add")}</button></form>`
+    ${mine ? groupRow() + `<form class="inline quick" id="quick"><input type="text" id="q-text" maxlength="200" placeholder="${t("addPh")}" aria-label="${t("addPh")}"><button class="btn primary" type="submit">${t("add")}</button></form>`
       : `<div class="row start pad"><button type="button" class="btn primary" data-act="send-here">${t("sendTo", { x: who })}</button></div>`}
     <section class="wall"><div class="notes">${quick.map(noteCard).join("") || `<p class="empty">${mine ? (big.length ? "" : t("clear")) : t("clearO")}</p>`}</div></section>
     <section class="desk">${big.length ? `<h3>${t("tray")}</h3><div class="tray">${big.map(docCard).join("")}</div>` : ""}</section>
     ${mine ? `<details class="drawer"><summary><span>${t("finished")}</span><span>${done.length}</span></summary><ul class="filed">${done.map((n) => `<li><button type="button" data-open="${n.id}"><span>${esc(n.title || n.body)}</span>${statusTag(n)}</button></li>`).join("") || `<li class="nil">${t("none")}</li>`}</ul></details>` : ""}`);
 }
 function renderGroups() {
-  paint(`${inviteCard()}<h1 class="section-h">${t("groups")}</h1><p class="sub">${t("grpP")}</p>
-    <div class="list">${S.groups.map((g) => `<button type="button" class="group-row" data-group="${g.id}"><b>${esc(g.name)}</b><span class="chip">${t("people", { n: membersOf(g.id).length })}</span></button>`).join("")}</div>
+  paint(`${inviteCard()}<button class="back" type="button" data-act="home">&larr; ${t("desk")}</button><h1 class="section-h">${t("mkjn")}</h1><p class="sub">${t("grpP")}</p>
     <section class="card"><h3>${t("mkH")}</h3><form class="inline" id="new-group"><input type="text" id="g-name" maxlength="60" placeholder="${t("mkPh")}" aria-label="${t("mkH")}"><button class="btn primary" type="submit">${t("create")}</button></form></section>
     <section class="card"><h3>${t("jnH")}</h3><form class="inline" id="join-group"><input type="text" id="g-code" maxlength="6" placeholder="${t("jnPh")}" aria-label="${t("jnH")}" autocapitalize="characters" autocomplete="off"><button class="btn" type="submit">${t("join")}</button></form></section>`);
 }
 function renderGroup(g) {
   const mem = membersOf(g.id).sort((a, b) => (a.user_id === S.me.id) - (b.user_id === S.me.id));
   const feed = S.notes.filter((n) => n.group_id === g.id).slice(0, 12);
-  paint(`<button class="back" type="button" data-act="groups">&larr; ${t("all")}</button><h1 class="section-h">${esc(g.name)}</h1>
+  paint(`<button class="back" type="button" data-act="home">&larr; ${t("desk")}</button><h1 class="section-h">${esc(g.name)}</h1>
     <p class="sub">${mem.length > 1 ? t("tapDesk") : t("alone")}</p>
     <div class="floor">${mem.map((m) => { const n = S.notes.filter((x) => x.group_id === g.id && x.to_user === m.user_id && isOpen(x)).length;
       return `<button type="button" class="cube" data-member="${m.user_id}"><span class="who">${esc(nameOf(m.user_id))}</span><span class="pile" aria-hidden="true">${`<span class="sheet"></span>`.repeat(Math.min(n, 9))}</span>${chip(n)}</button>`; }).join("")}</div>
@@ -420,6 +427,7 @@ const onClick = async (e) => {
     compose: () => openCompose(),
     "hide-welcome": () => { store.set("cubicle-welcome", "off"); render(); },
     groups: () => go("groups"),
+    home: () => go("desk"),
     "back-group": () => openGroup(ui.groupId),
     "send-here": () => openCompose({ to: ui.memberId, group: ui.groupId }),
     install,
@@ -431,7 +439,7 @@ const onClick = async (e) => {
       if (!armed(el)) return;
       const { error } = await sb.from("group_members").delete().eq("group_id", ui.groupId).eq("user_id", S.me.id);
       if (error) return fail(error);
-      toast(t("left")); ui.view = "groups"; loadAll();
+      toast(t("left")); ui.view = "desk"; loadAll();
     },
   };
   $("menu").open = false;
@@ -441,7 +449,6 @@ view.addEventListener("click", onClick);
 $("menu-acts").addEventListener("click", onClick);
 document.addEventListener("click", (e) => { if (!$("menu").contains(e.target)) $("menu").open = false; });
 $("tab-desk").onclick = () => go("desk");
-$("tab-groups").onclick = openGroups;
 $("open-compose").onclick = () => openCompose(ui.view === "member" ? { to: ui.memberId, group: ui.groupId } : {});
 $("signout").onclick = async () => { await saveMemo(); pip?.close(); navigator.clearAppBadge?.().catch(() => {}); await sb.auth.signOut(); location.reload(); };
 for (const id of ["compose", "detail"]) $(id).addEventListener("click", (e) => { if (e.target === $(id)) closeAll(); });
