@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Caveat:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=7">
+<link rel="stylesheet" href="styles.css?v=8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -46,13 +46,13 @@ addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); windo
     </div></div>
     <div class="field" id="f-title" hidden><label for="c-title" data-t="title">Title</label><input type="text" id="c-title" maxlength="80"></div>
     <div class="field"><label for="c-text" data-t="what">What do you need?</label><textarea id="c-text" maxlength="200"></textarea></div>
-    <div class="field" id="f-color"><span class="lbl" data-t="colour">Colour</span><div class="swatches" id="swatches"></div></div>
+    <div class="field"><span class="lbl" id="urg-l" data-t="urgL">How urgent is it?</span><div class="urgs" id="swatches" role="group" aria-labelledby="urg-l"></div></div>
     <div class="field"><label for="c-due" data-t="dueL">Due date (optional)</label><input type="date" id="c-due"></div>
     <div class="row"><button type="button" class="btn" id="c-cancel" data-t="cancel">Cancel</button><button type="submit" class="btn primary" id="c-send" data-t="sendB">Send</button></div>
   </form>
 </div>
 <div class="scrim" id="detail" role="dialog" aria-modal="true" aria-label="Note"><div class="sheet-panel" id="detail-body"></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>

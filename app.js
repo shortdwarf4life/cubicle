@@ -1,12 +1,16 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { LANGS, pickLang, text } from "./strings.js?v=7";
+import { LANGS, pickLang, text } from "./strings.js?v=8";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (id) => document.getElementById(id);
 const view = $("view");
 const HOME = location.origin + location.pathname;
-const COLORS = { yellow: "var(--n-yellow)", pink: "var(--n-pink)", green: "var(--n-green)", blue: "var(--n-blue)", orange: "var(--n-orange)" };
+const COLORS = { yellow: "var(--n-yellow)", pink: "var(--n-pink)", green: "var(--n-yellow)", blue: "var(--n-blue)", orange: "var(--n-orange)" };
+// The colour of a note is how urgent it is, most urgent first. Older green notes count as normal
+const URGENCY = { pink: "urgent", orange: "soon", yellow: "normal", blue: "low" };
+const urgency = (n) => URGENCY[n.color] || "normal";
+const rank = (n) => Object.values(URGENCY).indexOf(urgency(n));
 const S = { me: null, profiles: {}, groups: [], members: [], notes: [], memos: {} };
 const ui = { view: "desk", groupId: null, memberId: null, kind: "note", color: "yellow" };
 
@@ -38,6 +42,7 @@ function fail(error) { console.error("Cubicle:", error); toast(t("err")); }
 // Notes that still need attention, and the three answers a person can give
 const isOpen = (n) => n.status === "open" || n.status === "doing";
 const STATUS = { doing: "doing", done: "doneB", declined: "declined" };
+const urgTag = (n) => (n.from_user === n.to_user && urgency(n) === "normal" ? "" : `<span class="urg urg-${urgency(n)}">${t(urgency(n))}</span>`);
 const statusTag = (n) => (STATUS[n.status] ? `<span class="st st-${n.status}">${t(STATUS[n.status])}</span>` : "");
 const level = (n) => (n <= 2 ? "free" : n <= 5 ? "busy" : "buried");
 const chip = (n) => `<span class="chip ${level(n)}"><i></i>${t(level(n))} &middot; ${t("toDo", { n })}</span>`;
@@ -149,10 +154,10 @@ function welcome() {
 const quote = (n) => (n.reply_to_text ? `<span class="quote">${esc(t("re", { x: nameOf(n.reply_to_from) }))}: &ldquo;${esc(n.reply_to_text)}&rdquo;</span>` : "");
 const memoLine = (n) => (S.memos[n.id] ? `<span class="memo">${t("memo")}: ${esc(S.memos[n.id])}</span>` : "");
 const byline = (n) => (n.from_user === n.to_user ? t("mine") : esc(t("from", { x: nameOf(n.from_user) })));
-const noteCard = (n) => `<button type="button" class="note" data-open="${n.id}" style="background:${COLORS[n.color] || COLORS.yellow};transform:rotate(${tilt(n.id)}deg)"><span>${statusTag(n)}${quote(n)}${esc(n.body)}${memoLine(n)}</span>
+const noteCard = (n) => `<button type="button" class="note" data-open="${n.id}" style="background:${COLORS[n.color] || COLORS.yellow};transform:rotate(${tilt(n.id)}deg)"><span><span class="tags">${urgTag(n)}${statusTag(n)}</span>${quote(n)}${esc(n.body)}${memoLine(n)}</span>
   <span class="from">${n.due ? `<span class="due-tag">${dueText(n.due)}</span> &middot; ` : ""}${byline(n)}</span></button>`;
-const docCard = (n) => `<button type="button" class="doc" data-open="${n.id}"><span class="title">${esc(n.title)}</span><span class="due">${dueText(n.due)}</span><span class="meta">${statusTag(n)} ${byline(n)} &middot; ${ago(n.created_at)}</span>${memoLine(n)}</button>`;
-const byDue = (a, b) => (a.due || "9999").localeCompare(b.due || "9999") || new Date(b.created_at) - new Date(a.created_at);
+const docCard = (n) => `<button type="button" class="doc" data-open="${n.id}" style="border-left:9px solid ${COLORS[n.color]}"><span class="title">${esc(n.title)}</span><span class="due">${dueText(n.due)}</span><span class="meta">${urgTag(n)} ${statusTag(n)} ${byline(n)} &middot; ${ago(n.created_at)}</span>${memoLine(n)}</button>`;
+const byDue = (a, b) => rank(a) - rank(b) || (a.due || "9999").localeCompare(b.due || "9999") || new Date(b.created_at) - new Date(a.created_at);
 
 function renderDesk(uid, gid) {
   const mine = uid === S.me.id;
@@ -184,7 +189,7 @@ function renderGroup(g) {
     <div class="floor">${mem.map((m) => { const n = S.notes.filter((x) => x.group_id === g.id && x.to_user === m.user_id && isOpen(x)).length;
       return `<button type="button" class="cube" data-member="${m.user_id}"><span class="who">${esc(nameOf(m.user_id))}</span><span class="pile" aria-hidden="true">${`<span class="sheet"></span>`.repeat(Math.min(n, 9))}</span>${chip(n)}</button>`; }).join("")}</div>
     <section class="card"><button type="button" class="btn primary wide" data-act="share">${t("invite")}</button><p class="codeline">${t("orCode")} <span class="code">${esc(g.invite_code)}</span></p></section>
-    <h2 class="section-h gap">${t("recent")}</h2><div class="feed">${feed.map((n) => `<button type="button" class="feed-item" data-open="${n.id}"><span class="mini" style="background:${n.kind === "doc" ? "var(--paper)" : COLORS[n.color]}"></span><span><b>${esc(nameOf(n.from_user))} &rarr; ${esc(nameOf(n.to_user))}</b><span class="t">${esc(n.title || n.body)}</span><span class="m">${ago(n.created_at)}</span>${statusTag(n)}</span></button>`).join("") || `<p class="sub flat">${t("noNotes")}</p>`}</div>
+    <h2 class="section-h gap">${t("recent")}</h2><div class="feed">${feed.map((n) => `<button type="button" class="feed-item" data-open="${n.id}"><span class="mini" style="background:${COLORS[n.color]}"></span><span><b>${esc(nameOf(n.from_user))} &rarr; ${esc(nameOf(n.to_user))}</b><span class="t">${esc(n.title || n.body)}</span><span class="m">${ago(n.created_at)}</span>${urgTag(n)} ${statusTag(n)}</span></button>`).join("") || `<p class="sub flat">${t("noNotes")}</p>`}</div>
     <div class="foot"><span>${t("seen")}</span><button type="button" data-act="leave">${t("leave")}</button></div>`);
 }
 
@@ -253,7 +258,7 @@ function announce(notes) {
   const fresh = seen ? mine.filter((n) => !seen.has(n.id) && n.status === "open") : [];
   seen = new Set([...(seen || []), ...mine.map((n) => n.id)]);
   if (!fresh.length || !canAlert || Notification.permission !== "granted" || document.hasFocus()) return;
-  navigator.serviceWorker.ready.then((r) => fresh.slice(0, 3).forEach((n) => r.showNotification(t("newNote", { x: profile(n.from_user) }), { body: n.title || n.body, icon: "icon-192.png", tag: n.id }))).catch(() => {});
+  navigator.serviceWorker.ready.then((r) => fresh.slice(0, 3).forEach((n) => r.showNotification((urgency(n) === "urgent" ? t("urgent") + ": " : "") + t("newNote", { x: profile(n.from_user) }), { body: n.title || n.body, icon: "icon-192.png", tag: n.id }))).catch(() => {});
 }
 function syncDesktop() {
   if (!S.me) return;
@@ -293,7 +298,7 @@ function drawPip() {
   d.documentElement.lang = lang; d.title = "Cubicle";
   d.getElementById("p-text").placeholder = t("addPh"); d.getElementById("p-text").setAttribute("aria-label", t("addPh"));
   d.querySelector("#p-form button").textContent = t("add");
-  d.getElementById("p-list").innerHTML = open.map((n) => `<article style="background:${n.kind === "doc" ? "var(--paper)" : COLORS[n.color]}"><b>${esc(n.title || n.body)}</b><small>${byline(n)}${n.due ? " &middot; " + dueText(n.due) : ""}</small>${memoLine(n)}
+  d.getElementById("p-list").innerHTML = open.map((n) => `<article style="background:${COLORS[n.color]}">${urgTag(n)}<b>${esc(n.title || n.body)}</b><small>${byline(n)}${n.due ? " &middot; " + dueText(n.due) : ""}</small>${memoLine(n)}
     <div class="answers">${Object.keys(STATUS).map((k) => `<button type="button" class="btn a-${k}" data-id="${n.id}" data-s="${k}" aria-pressed="${n.status === k}">${t(STATUS[k])}</button>`).join("")}</div></article>`).join("") || `<p class="sub">${t("clear")}</p>`;
 }
 
@@ -303,8 +308,8 @@ function openDetail(id) {
   const n = S.notes.find((x) => x.id === id); if (!n) return;
   const toMe = n.to_user === S.me.id, fromMe = n.from_user === S.me.id;
   $("detail-body").innerHTML = `${n.kind === "note" ? `<div class="big-note" id="paper" style="background:${COLORS[n.color]}">${quote(n)}${esc(n.body)}<span class="stamp" id="stamp">${t("doneB")}</span></div>`
-    : `<div class="big-doc" id="paper"><h2>${esc(n.title)}</h2><div class="memo-body">${quote(n)}${esc(n.body)}</div><span class="stamp" id="stamp">${t("doneB")}</span></div>`}
-    <p class="detail-meta">${byline(n)} &middot; ${ago(n.created_at)}${n.due ? " &middot; " + dueText(n.due) : ""}</p>
+    : `<div class="big-doc" id="paper" style="border-left:12px solid ${COLORS[n.color]}"><h2>${esc(n.title)}</h2><div class="memo-body">${quote(n)}${esc(n.body)}</div><span class="stamp" id="stamp">${t("doneB")}</span></div>`}
+    <p class="detail-meta">${urgTag(n)} ${byline(n)} &middot; ${ago(n.created_at)}${n.due ? " &middot; " + dueText(n.due) : ""}</p>
     ${toMe ? `<div class="answers" role="group" aria-label="${t("ask")}">${Object.keys(STATUS).map((k) => `<button type="button" class="btn a-${k}" data-s="${k}" aria-pressed="${n.status === k}">${t(STATUS[k])}</button>`).join("")}</div>` : n.status !== "open" ? `<p>${statusTag(n)}</p>` : ""}
     ${toMe ? `<div class="field memo-box"><label for="memo">${t("memoL")} <span id="memo-state" role="status"></span></label><textarea id="memo" maxlength="1000" placeholder="${t("memoPh")}">${esc(S.memos[n.id])}</textarea><small>${t("memoH")}</small></div>` : ""}
     <div class="row">${toMe || fromMe ? `<button type="button" class="btn" data-d="del">${t("del")}</button>` : ""}<button type="button" class="btn" data-d="close">${t("close")}</button></div>`;
@@ -330,11 +335,11 @@ $("detail-body").addEventListener("click", async (e) => {
 });
 
 /* ---------- send a note ---------- */
-$("swatches").innerHTML = Object.keys(COLORS).map((k) => `<button type="button" class="sw" data-c="${k}" aria-label="${k}" style="background:${COLORS[k]}"></button>`).join("");
+$("swatches").innerHTML = Object.entries(URGENCY).map(([c, k]) => `<button type="button" class="sw" data-c="${c}" data-t="${k}" style="background:${COLORS[c]}"></button>`).join("");
 function setKind(k) {
   ui.kind = k;
   $("k-note").setAttribute("aria-pressed", k === "note"); $("k-doc").setAttribute("aria-pressed", k === "doc");
-  $("f-title").hidden = k !== "doc"; $("f-color").hidden = k !== "note"; $("c-text").maxLength = k === "doc" ? 1000 : 200;
+  $("f-title").hidden = k !== "doc"; $("c-text").maxLength = k === "doc" ? 1000 : 200;
 }
 function setColor(c) { ui.color = c; document.querySelectorAll(".sw").forEach((b) => b.setAttribute("aria-pressed", b.dataset.c === c)); }
 $("k-note").onclick = () => setKind("note"); $("k-doc").onclick = () => setKind("doc");
